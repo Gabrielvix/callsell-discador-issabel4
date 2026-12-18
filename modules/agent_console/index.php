@@ -810,9 +810,9 @@ function manejarSesionActiva_HTML($module_name, &$smarty, $sDirLocalPlantillas, 
     // EN: The window is the agent's saved shift in the session, not the
     // whole day; a running pause is already counted by the clamped query
     $shiftRange = agentConsole_getSessionShiftRange();
-    $breakData = agentConsole_consultarTiempoBreakAgentes($shiftRange['start'], $shiftRange['end']);
-    $holdData = agentConsole_consultarTiempoHoldAgentes($shiftRange['start'], $shiftRange['end']);
-    $loginData = agentConsole_consultarTiempoLoginAgentes($shiftRange['start'], $shiftRange['end']);
+    $breakData = agentConsole_consultarTiempoBreakAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
+    $holdData = agentConsole_consultarTiempoHoldAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
+    $loginData = agentConsole_consultarTiempoLoginAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
 
     $sec_shift_login = isset($loginData[$agentChannel]) ? $loginData[$agentChannel] : 0;
     $sec_shift_break = isset($breakData['breakTimes'][$agentChannel]) ? $breakData['breakTimes'][$agentChannel] : 0;
@@ -1516,9 +1516,9 @@ function manejarSesionActiva_updateShiftTimes($module_name, $smarty,
 
     // Query shift-based times for this agent
     $shiftRange = agentConsole_calculateShiftDatetimeRange($shiftFrom, $shiftTo);
-    $breakData = agentConsole_consultarTiempoBreakAgentes($shiftRange['start'], $shiftRange['end']);
-    $holdData = agentConsole_consultarTiempoHoldAgentes($shiftRange['start'], $shiftRange['end']);
-    $loginData = agentConsole_consultarTiempoLoginAgentes($shiftRange['start'], $shiftRange['end']);
+    $breakData = agentConsole_consultarTiempoBreakAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
+    $holdData = agentConsole_consultarTiempoHoldAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
+    $loginData = agentConsole_consultarTiempoLoginAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
 
     $sec_shift_login = isset($loginData[$agentChannel]) ? $loginData[$agentChannel] : 0;
     $sec_shift_break = isset($breakData['breakTimes'][$agentChannel]) ? $breakData['breakTimes'][$agentChannel] : 0;
@@ -2065,9 +2065,9 @@ function manejarSesionActiva_checkStatus($module_name, $smarty,
         // whole day; a running pause is already counted by the clamped query
         $agentChannel = $_SESSION['callcenter']['agente'];
         $shiftRange = agentConsole_getSessionShiftRange();
-        $breakData = agentConsole_consultarTiempoBreakAgentes($shiftRange['start'], $shiftRange['end']);
-        $holdData = agentConsole_consultarTiempoHoldAgentes($shiftRange['start'], $shiftRange['end']);
-        $loginData = agentConsole_consultarTiempoLoginAgentes($shiftRange['start'], $shiftRange['end']);
+        $breakData = agentConsole_consultarTiempoBreakAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
+        $holdData = agentConsole_consultarTiempoHoldAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
+        $loginData = agentConsole_consultarTiempoLoginAgentes($shiftRange['start'], $shiftRange['end'], $agentChannel);
 
         $sec_shift_login = isset($loginData[$agentChannel]) ? $loginData[$agentChannel] : 0;
         $sec_shift_break = isset($breakData['breakTimes'][$agentChannel]) ? $breakData['breakTimes'][$agentChannel] : 0;
@@ -2470,10 +2470,33 @@ function agentConsole_shiftRangeLabel($range, $now = NULL)
         . $dayWord($sEndDate) . ' ' . $sToHour . ':59';
 }
 
-// EN: Query cumulative break time per agent (Break-type pauses only). Every
-// row is clamped into the window: a row crossing an end counts only its
+// EN: Resolve the logged agent once. Shift totals are per session, so the
+// audit scan must stay on that agent and use the existing id_agent index.
+function agentConsole_resolverIdAgente($pDB, $agentChannel)
+{
+    if (!is_string($agentChannel) || strpos($agentChannel, '/') === FALSE) {
+        return NULL;
+    }
+
+    $partes = explode('/', $agentChannel, 2);
+    if (count($partes) != 2 || $partes[0] === '' || $partes[1] === '') {
+        return NULL;
+    }
+
+    $stmt = $pDB->prepare('SELECT id FROM agent WHERE type = ? AND number = ? LIMIT 1');
+    $stmt->execute(array($partes[0], $partes[1]));
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        return NULL;
+    }
+
+    return (int)$row['id'];
+}
+
+// EN: Query cumulative break time for the session agent (Break-type pauses only).
+// Every row is clamped into the window: a row crossing an end counts only its
 // in-window part, and a row still open counts up to min(now, window end).
-function agentConsole_consultarTiempoBreakAgentes($datetimeStart = NULL, $datetimeEnd = NULL)
+function agentConsole_consultarTiempoBreakAgentes($datetimeStart = NULL, $datetimeEnd = NULL, $agentChannel = NULL)
 {
     $result = array('breakTimes' => array(), 'holdNames' => array());
 
@@ -2495,30 +2518,35 @@ function agentConsole_consultarTiempoBreakAgentes($datetimeStart = NULL, $dateti
 
     $sNow = date('Y-m-d H:i:s');
     $sActiveEnd = ($sNow < $datetimeEnd) ? $sNow : $datetimeEnd;
+    $idAgent = agentConsole_resolverIdAgente($pDB, $agentChannel);
 
-    $sql = "SELECT CONCAT(agent.type, '/', agent.number) AS agentchannel, " .
-           "SUM(" .
-           "  UNIX_TIMESTAMP(LEAST(COALESCE(audit.datetime_end, :active_end), :end1)) " .
-           "  - UNIX_TIMESTAMP(GREATEST(audit.datetime_init, :start1))" .
-           ") AS sec_breaks " .
-           "FROM audit " .
-           "INNER JOIN break ON break.id = audit.id_break " .
-           "INNER JOIN agent ON agent.id = audit.id_agent " .
-           "WHERE break.tipo = 'B' " .
-           "AND audit.datetime_init <= :end2 " .
-           "AND (audit.datetime_end IS NULL OR audit.datetime_end >= :start2) " .
-           "GROUP BY agent.id " .
-           "HAVING sec_breaks > 0";
-    $stmt = $pDB->prepare($sql);
-    $stmt->execute(array(
-        ':active_end' => $sActiveEnd,
-        ':start1'     => $datetimeStart,
-        ':end1'       => $datetimeEnd,
-        ':start2'     => $datetimeStart,
-        ':end2'       => $datetimeEnd,
-    ));
-    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        $result['breakTimes'][$row['agentchannel']] = (int)$row['sec_breaks'];
+    if (!is_null($idAgent)) {
+        $sql = "SELECT CONCAT(agent.type, '/', agent.number) AS agentchannel, " .
+               "SUM(" .
+               "  UNIX_TIMESTAMP(LEAST(COALESCE(audit.datetime_end, :active_end), :end1)) " .
+               "  - UNIX_TIMESTAMP(GREATEST(audit.datetime_init, :start1))" .
+               ") AS sec_breaks " .
+               "FROM audit " .
+               "INNER JOIN break ON break.id = audit.id_break " .
+               "INNER JOIN agent ON agent.id = audit.id_agent " .
+               "WHERE break.tipo = 'B' " .
+               "AND audit.id_agent = :id_agent " .
+               "AND audit.datetime_init <= :end2 " .
+               "AND (audit.datetime_end IS NULL OR audit.datetime_end >= :start2) " .
+               "GROUP BY agent.id " .
+               "HAVING sec_breaks > 0";
+        $stmt = $pDB->prepare($sql);
+        $stmt->execute(array(
+            ':active_end' => $sActiveEnd,
+            ':start1'     => $datetimeStart,
+            ':end1'       => $datetimeEnd,
+            ':id_agent'   => $idAgent,
+            ':start2'     => $datetimeStart,
+            ':end2'       => $datetimeEnd,
+        ));
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $result['breakTimes'][$row['agentchannel']] = (int)$row['sec_breaks'];
+        }
     }
 
     $sql2 = "SELECT name FROM break WHERE tipo = 'H' AND status = 'A'";
@@ -2532,7 +2560,7 @@ function agentConsole_consultarTiempoBreakAgentes($datetimeStart = NULL, $dateti
 }
 
 // EN: Query cumulative hold time per agent (Hold-type pauses only)
-function agentConsole_consultarTiempoHoldAgentes($datetimeStart = NULL, $datetimeEnd = NULL)
+function agentConsole_consultarTiempoHoldAgentes($datetimeStart = NULL, $datetimeEnd = NULL, $agentChannel = NULL)
 {
     $result = array();
 
@@ -2554,6 +2582,11 @@ function agentConsole_consultarTiempoHoldAgentes($datetimeStart = NULL, $datetim
 
     $sNow = date('Y-m-d H:i:s');
     $sActiveEnd = ($sNow < $datetimeEnd) ? $sNow : $datetimeEnd;
+    $idAgent = agentConsole_resolverIdAgente($pDB, $agentChannel);
+    if (is_null($idAgent)) {
+        $pDB = null;
+        return $result;
+    }
 
     // EN: clamped into the window like the break and login queries
     $sql = "SELECT CONCAT(agent.type, '/', agent.number) AS agentchannel, " .
@@ -2565,6 +2598,7 @@ function agentConsole_consultarTiempoHoldAgentes($datetimeStart = NULL, $datetim
            "INNER JOIN break ON break.id = audit.id_break " .
            "INNER JOIN agent ON agent.id = audit.id_agent " .
            "WHERE break.tipo = 'H' " .
+           "AND audit.id_agent = :id_agent " .
            "AND audit.datetime_init <= :end2 " .
            "AND (audit.datetime_end IS NULL OR audit.datetime_end >= :start2) " .
            "GROUP BY agent.id " .
@@ -2574,6 +2608,7 @@ function agentConsole_consultarTiempoHoldAgentes($datetimeStart = NULL, $datetim
         ':active_end' => $sActiveEnd,
         ':start1'     => $datetimeStart,
         ':end1'       => $datetimeEnd,
+        ':id_agent'   => $idAgent,
         ':start2'     => $datetimeStart,
         ':end2'       => $datetimeEnd,
     ));
@@ -2586,7 +2621,7 @@ function agentConsole_consultarTiempoHoldAgentes($datetimeStart = NULL, $datetim
 }
 
 // EN: Query cumulative login time per agent
-function agentConsole_consultarTiempoLoginAgentes($datetimeStart = NULL, $datetimeEnd = NULL)
+function agentConsole_consultarTiempoLoginAgentes($datetimeStart = NULL, $datetimeEnd = NULL, $agentChannel = NULL)
 {
     $result = array();
 
@@ -2608,6 +2643,11 @@ function agentConsole_consultarTiempoLoginAgentes($datetimeStart = NULL, $dateti
 
     $sNow = date('Y-m-d H:i:s');
     $sActiveEnd = ($sNow < $datetimeEnd) ? $sNow : $datetimeEnd;
+    $idAgent = agentConsole_resolverIdAgente($pDB, $agentChannel);
+    if (is_null($idAgent)) {
+        $pDB = null;
+        return $result;
+    }
 
     $sql = "SELECT CONCAT(agent.type, '/', agent.number) AS agentchannel, " .
            "SUM(" .
@@ -2617,6 +2657,7 @@ function agentConsole_consultarTiempoLoginAgentes($datetimeStart = NULL, $dateti
            "FROM audit " .
            "INNER JOIN agent ON agent.id = audit.id_agent " .
            "WHERE audit.id_break IS NULL " .
+           "AND audit.id_agent = :id_agent " .
            "AND audit.datetime_init <= :end2 " .
            "AND (audit.datetime_end IS NULL OR audit.datetime_end >= :start2) " .
            "GROUP BY agent.id " .
@@ -2626,6 +2667,7 @@ function agentConsole_consultarTiempoLoginAgentes($datetimeStart = NULL, $dateti
         ':active_end' => $sActiveEnd,
         ':start1'     => $datetimeStart,
         ':end1'       => $datetimeEnd,
+        ':id_agent'   => $idAgent,
         ':start2'     => $datetimeStart,
         ':end2'       => $datetimeEnd,
     ));

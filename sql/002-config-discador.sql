@@ -7,5 +7,6 @@ USE call_center;
 
 INSERT IGNORE INTO valor_config (config_key, config_value) VALUES
     ('dialer.overcommit', '1'),
-    ('dialer.forzar_sobrecolocar', '17'),
-    ('dialer.predictivo', '1');
+    ('dialer.forzar_sobrecolocar', '8'),
+    ('dialer.predictivo', '1'),
+    ('dialer.tiempo_contestar', '18');

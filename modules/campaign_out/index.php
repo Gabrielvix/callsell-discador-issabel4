@@ -597,7 +597,9 @@ function formEditCampaign($pDB, $smarty, $module_name, $local_templates_dir, $id
                 $_POST['reintentos'] = 5;
             if (!isset($_POST['retry_after_seconds']) || $_POST['retry_after_seconds'] == '')
                 $_POST['retry_after_seconds'] = 60;
-            if (!isset($_POST['pause_if_no_available_agent']))
+            // No save, checkbox desmarcado não vem no POST e deve gravar desligado.
+            $bCampaignFormPosted = isset($_POST['save']) || isset($_POST['apply_changes']);
+            if (!$bCampaignFormPosted && !isset($_POST['pause_if_no_available_agent']))
                 $_POST['pause_if_no_available_agent'] = 'on';
             if (!isset($_POST['predictive_amd']))
                 $_POST['predictive_amd'] = '';
@@ -651,10 +653,13 @@ function formEditCampaign($pDB, $smarty, $module_name, $local_templates_dir, $id
             if (!isset($_POST['external_url']))        $_POST['external_url']        = $arrCampaign[0]['id_url'];
             if (!isset($_POST['external_url2']))        $_POST['external_url2']        = $arrCampaign[0]['id_url2'];
             if (!isset($_POST['external_url3']))        $_POST['external_url3']        = $arrCampaign[0]['id_url3'];
-            if (!isset($_POST['pause_if_no_available_agent'])) {
+            // Checkbox desmarcado não vem no POST. Só reaplica o valor salvo
+            // na abertura da tela; no save, ausência significa desligado.
+            $bCampaignFormPosted = isset($_POST['save']) || isset($_POST['apply_changes']);
+            if (!$bCampaignFormPosted && !isset($_POST['pause_if_no_available_agent'])) {
                 $_POST['pause_if_no_available_agent'] = (isset($arrCampaign[0]['pause_if_no_available_agent']) && (int)$arrCampaign[0]['pause_if_no_available_agent'] === 1) ? 'on' : '';
             }
-            if (!isset($_POST['predictive_amd'])) {
+            if (!$bCampaignFormPosted && !isset($_POST['predictive_amd'])) {
                 $_POST['predictive_amd'] = (isset($arrCampaign[0]['predictive_amd']) && (int)$arrCampaign[0]['predictive_amd'] === 1) ? 'on' : '';
             }
             if (!isset($_POST['outbound_context'])) {

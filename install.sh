@@ -18,7 +18,7 @@
 #   -h, --help            Ajuda
 set -euo pipefail
 
-CALLSELL_VERSION="1.5.1"
+CALLSELL_VERSION="1.5.2"
 CALLSELL_GITHUB="${CALLSELL_GITHUB:-Gabrielvix/callsell-discador-issabel4}"
 CALLSELL_REF="${CALLSELL_REF:-main}"
 UPSTREAM_URL="https://github.com/ISSABELPBX/callcenter-issabel5.git"

@@ -24,8 +24,8 @@ Trocar de campanha é operação normal do cliente; o sistema precisa sobreviver
 |---|---|---|
 | `dialer.max_canales_default` | 80 | Substitui `max_canales=0/NULL` da campanha |
 | `dialer.max_canales_globales` | 100 | Teto absoluto somando todas as campanhas ativas |
-| `dialer.max_originate_ciclo` | 30 | Máx. originates novos por campanha por ciclo (~3s) |
-| `dialer.factor_arranque` | 10 | Fator máximo até haver ASR estável |
+| `dialer.max_originate_ciclo` | 6 | Máx. originates novos por campanha por ciclo (~3s) |
+| `dialer.factor_arranque` | 5 | Fator máximo até haver ASR estável |
 | `dialer.min_muestras_asr` | 30 | Amostras (30 min) para liberar o fator completo |
 
 Orçamento efetivo por ciclo:
@@ -76,9 +76,11 @@ enquanto `channel_budget` ainda tem folga.
    real daquela lista/tronco (ex.: 40 + 40 + 40).
 2. **Global:** subir `dialer.max_canales_globales` para caber a soma
    esperada, sem passar da capacidade do tronco/servidor.
-3. **CPS:** se o `SAFETY-CAP` citar só `max_ciclo=20` e o global ainda tiver
-   folga, subir `dialer.max_originate_ciclo` (ex.: 30) — afeta o *ritmo* de
-   originates, não o teto em voo.
+3. **CPS:** se o `SAFETY-CAP` citar só `max_ciclo` e o global ainda tiver
+   folga, e o tronco estiver entregando, subir `dialer.max_originate_ciclo`
+   acima de 6 — afeta o *ritmo* de originates, não o teto em voo. Em tronco
+   com interworking ou congestionamento, ciclo acima de 6 aumentou tentativa
+   e derrubou atendimento.
 
 Regra prática de dimensionamento:
 
@@ -111,7 +113,7 @@ mysql call_center -e "SELECT config_key,config_value FROM valor_config WHERE con
 mysql call_center -e "UPDATE valor_config SET config_value='150' WHERE config_key='dialer.max_canales_globales'"
 
 # Ritmo de originates por ciclo (CPS)
-mysql call_center -e "UPDATE valor_config SET config_value='30' WHERE config_key='dialer.max_originate_ciclo'"
+mysql call_center -e "UPDATE valor_config SET config_value='6' WHERE config_key='dialer.max_originate_ciclo'"
 
 # Default quando a campanha tem max_canales=0
 mysql call_center -e "UPDATE valor_config SET config_value='60' WHERE config_key='dialer.max_canales_default'"

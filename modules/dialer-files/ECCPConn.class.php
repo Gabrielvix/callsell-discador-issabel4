@@ -4316,19 +4316,16 @@ LEER_HISTORIAL_ATENCION;
         $sPeticionSQL_ultimasesionAgente = <<<LEER_ULTIMA_SESION
 SELECT a.id_agent, a.datetime_init, a.datetime_end
 FROM audit a
-LEFT OUTER JOIN audit b
-	ON b.id_break IS NULL
-	AND a.id_agent = b.id_agent
-	AND ((a.datetime_init < b.datetime_init)
-		OR (a.datetime_init = b.datetime_init AND a.id < b.id))
-	AND b.datetime_init BETWEEN ? AND ?
-WHERE a.id_break IS NULL
-	AND a.datetime_init BETWEEN ? AND ?
-	AND b.id_agent IS NULL
+INNER JOIN (
+    SELECT id_agent, MAX(id) AS max_id
+    FROM audit
+    WHERE id_break IS NULL
+        AND datetime_init BETWEEN ? AND ?
+    GROUP BY id_agent
+) ult ON ult.max_id = a.id
 LEER_ULTIMA_SESION;
         $recordset_ultimasesionAgente = $this->_db->prepare($sPeticionSQL_ultimasesionAgente);
         $recordset_ultimasesionAgente->execute(array(
-            $sFechaInicio.' 00:00:00', $sFechaFin.' 23:59:59',
             $sFechaInicio.' 00:00:00', $sFechaFin.' 23:59:59'
         ));
         $ultimasesion = array();
@@ -4340,19 +4337,16 @@ LEER_ULTIMA_SESION;
         $sPeticionSQL_ultimapausaAgente = <<<LEER_ULTIMA_SESION
 SELECT a.id_agent, a.datetime_init, a.datetime_end
 FROM audit a
-LEFT OUTER JOIN audit b
-    ON b.id_break IS NOT NULL
-    AND a.id_agent = b.id_agent
-    AND ((a.datetime_init < b.datetime_init)
-        OR (a.datetime_init = b.datetime_init AND a.id < b.id))
-    AND b.datetime_init BETWEEN ? AND ?
-WHERE a.id_break IS NOT NULL
-    AND a.datetime_init BETWEEN ? AND ?
-    AND b.id_agent IS NULL
+INNER JOIN (
+    SELECT id_agent, MAX(id) AS max_id
+    FROM audit
+    WHERE id_break IS NOT NULL
+        AND datetime_init BETWEEN ? AND ?
+    GROUP BY id_agent
+) ult ON ult.max_id = a.id
 LEER_ULTIMA_SESION;
         $recordset_ultimapausaAgente = $this->_db->prepare($sPeticionSQL_ultimapausaAgente);
         $recordset_ultimapausaAgente->execute(array(
-            $sFechaInicio.' 00:00:00', $sFechaFin.' 23:59:59',
             $sFechaInicio.' 00:00:00', $sFechaFin.' 23:59:59'
         ));
         $ultimapausa = array();

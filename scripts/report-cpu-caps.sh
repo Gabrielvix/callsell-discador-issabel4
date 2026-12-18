@@ -21,7 +21,7 @@ global_cap="$(cfg dialer.max_canales_globales)"
 ciclo_cap="$(cfg dialer.max_originate_ciclo)"
 [ -n "$default_cap" ] || default_cap=80
 [ -n "$global_cap" ] || global_cap=100
-[ -n "$ciclo_cap" ] || ciclo_cap=30
+[ -n "$ciclo_cap" ] || ciclo_cap=6
 
 echo "[callsell] CPU=${cpus} load=${load} tetos default=${default_cap} global=${global_cap} ciclo=${ciclo_cap}"
 
@@ -31,7 +31,7 @@ if [ "$cpus" -le 4 ]; then
         echo "[callsell] AVISO: max_canales_globales=${global_cap} está alto para ${cpus} vCPU" >&2
     fi
 elif [ "$cpus" -ge 8 ]; then
-    echo "[callsell] ${cpus} vCPU: tetos 80/100/30 são o piso seguro; subir só depois de medir pico de canais"
+    echo "[callsell] ${cpus} vCPU: canais 80/100 e ciclo 6 são o piso seguro; subir só depois de medir pico de canais"
 else
-    echo "[callsell] ${cpus} vCPU: manter 80/100/30 até medir carga real"
+    echo "[callsell] ${cpus} vCPU: manter canais 80/100 e ciclo 6 até medir carga real"
 fi

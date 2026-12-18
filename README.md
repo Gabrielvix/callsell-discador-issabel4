@@ -7,7 +7,7 @@ Pacote único para replicar no Issabel 5 (Rocky 8 / Asterisk 16) e no Issabel 4 
 - **agent_console** — console do agente **sem popup de classificação** e sem webphone embutido
 - **reciclar** — app `/reciclar` por status/tabulação
 
-Versão do pacote: **1.5.1**. Upstream do discador no Issabel 5: `callcenter-issabel5` commit `7b1b772` (v5.5.40). No Issabel 4 o instalador copia o snapshot em `modules/dialer-files/`.
+Versão do pacote: **1.5.2**. Upstream do discador no Issabel 5: `callcenter-issabel5` commit `7b1b772` (v5.5.40). No Issabel 4 o instalador copia o snapshot em `modules/dialer-files/`.
 
 ## Instalação recomendada (servidor novo / espelho)
 
@@ -95,16 +95,19 @@ No PHP 5.4 o login ECCP também depende de:
 
 Em **Call Center > Configuração**:
 
-- **Force more calls per agent** → `dialer.forzar_sobrecolocar` (padrão do pacote: **17**)
+- **Force more calls per agent** → `dialer.forzar_sobrecolocar` (padrão do pacote: **8**)
 - **Overcommit** ligado
 - **Predictive** ligado
+- **Answering delay** → `dialer.tiempo_contestar` (padrão do pacote: **18** s, média medida até o atendimento)
 
 Tetos (`valor_config`):
 
 - `dialer.max_canales_globales` (padrão: **100** — subir depois de upgrade de CPU)
 - `dialer.max_canales_default` (padrão: **80** quando a campanha tem `max_canales=0`)
-- `dialer.max_originate_ciclo` (padrão: **30** originates por ciclo de ~3s)
-- `dialer.factor_arranque` **10** / `dialer.min_muestras_asr` **30** (arranque frio)
+- `dialer.max_originate_ciclo` (padrão: **6** originates por ciclo de ~3s)
+- `dialer.factor_arranque` **5** / `dialer.min_muestras_asr` **30** (arranque frio)
+
+Em tronco que falha com interworking, rota ou congestionamento, subir o ciclo acima de 6 aumentou as tentativas e derrubou a entrega. O teto de ciclo segura a rajada mesmo se o operador subir `forzar_sobrecolocar`.
 
 `INSERT IGNORE`: se a chave já existir no servidor, o valor local permanece.
 
@@ -126,12 +129,16 @@ Patch `0008`: com ASR ~0% o fator **não** cai mais para 1:1; usa arranque / for
 - O instalador cria `audit.login_extension` (login do agente no schema antigo do Issabel 4)
 - O instalador desliga verbose/debug do log Asterisk `full`
 - `--limpar-logs` apaga só logs; gravações, `sqlite.db` e `master.db` ficam
-- Os tetos 80/100/30 são o padrão seguro para 4 vCPU; o instalador só relata CPU, sem subir teto sozinho
+- Os tetos de canal 80/100 e o ciclo 6 são o padrão seguro para 4 vCPU; o instalador só relata CPU, sem subir teto sozinho
+- O console do agente soma pausa, hold e login só do agente da sessão
+- `getagentactivitysummary` lê a última sessão e a última pausa pelo maior `id` do dia
+- O `campaign_agent_guard` decide pela fila do Asterisk e usa ECCP só se o CLI falhar
+- Desmarcar **Predictive AMD dialing** grava `predictive_amd=0`; checkbox ausente no POST não é mais relido do banco
 
 ## O que uma instalação `--all` aplica
 
 1. Issabel 5: patches `0001`–`0008`. Issabel 4: snapshot PHP 5.4 em `/opt/issabel/dialer`
-2. Índices e defaults: overcommit ligado, 17 chamadas por agente, teto global 100, 30 originates por ciclo
+2. Índices e defaults: overcommit ligado, 8 chamadas por agente, teto global 100, 6 originates por ciclo
 3. `campaign_out` com `paloSantoUploadGuard` e schema de tabulação
 4. `agent_console` com DSN do Issabel e classificação ao fim da chamada desligada
 5. App `/reciclar`

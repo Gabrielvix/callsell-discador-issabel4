@@ -72,7 +72,7 @@ Sem ela o login do agente falha ao gravar a auditoria.
 
 ## Agressividade
 
-`INSERT IGNORE` não sobrescreve `valor_config` já existente. Servidor novo recebe os padrões do pacote (fator 17, overcommit e preditivo ligados, teto global 100). Servidor que já tinha valores de operação mantém esses valores.
+`INSERT IGNORE` não sobrescreve `valor_config` já existente. Servidor novo recebe os padrões do pacote (fator 8, overcommit e preditivo ligados, teto global 100, 6 originates por ciclo, answering delay 18 s). Servidor que já tinha valores de operação mantém esses valores.
 
 ## Backup
 

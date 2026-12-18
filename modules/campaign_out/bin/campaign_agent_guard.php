@@ -249,9 +249,20 @@ function hasPredictiveAgentForQueue($queue, &$debug = array())
     }
     $debug['eligible_extensions'] = array_keys($eligibleExtensions);
 
-    // Modo preditivo: fila Asterisk + ECCP (sem pausa). Aceita membro logado na fila
-    // mesmo com SIP/WebRTC ainda registrando (Unavailable).
-    // Se o CLI falhar (PATH do cron) ou não listar membros, usa ECCP como fonte.
+    // Modo preditivo: com a fila lida, membro logado e sem pausa já basta,
+    // inclusive SIP/WebRTC ainda registrando (Unavailable).
+    // ECCP fica só para CLI falho ou fila sem membros listados.
+    $pausedExtensions = isset($snapshot['paused_extensions']) ? $snapshot['paused_extensions'] : array();
+    $debug['paused_extensions'] = array_keys($pausedExtensions);
+    if ($snapshot['ok'] && count($eligibleExtensions) > 0) {
+        $debug['source'] = 'predictive-agent-queue';
+        return TRUE;
+    }
+    if ($snapshot['ok'] && count($pausedExtensions) > 0) {
+        $debug['source'] = 'queue-active-but-all-paused';
+        return FALSE;
+    }
+
     $oPaloConsola = new PaloSantoConsola();
     $queueAgentState = $oPaloConsola->listarEstadoMonitoreoAgentes();
     $oPaloConsola->desconectarTodo();
@@ -375,6 +386,17 @@ function hasEligibleAgentForQueue($queue, &$debug = array())
     // Se já existem chamadas aguardando na fila, não deve originar novas.
     if ($snapshot['pending_calls'] > 0) {
         $debug['source'] = 'queue-has-pending-callers';
+        return FALSE;
+    }
+
+    // Fila lida: membro livre e sem pausa já é elegível. ECCP só se o CLI falhar.
+    if ($snapshot['ok']) {
+        if (count($freeExtensions) > 0) {
+            $debug['online_extensions'] = array_keys($freeExtensions);
+            $debug['source'] = 'queue-online-free';
+            return TRUE;
+        }
+        $debug['source'] = 'no-free-queue-member';
         return FALSE;
     }
 
@@ -527,6 +549,7 @@ function getQueueActiveMembersSnapshot($queue)
 
     $activeExtensions = array();
     $loggedExtensions = array();
+    $pausedExtensions = array();
     $pendingCalls = 0;
     $lines = preg_split("/\r\n|\n|\r/", $output);
     foreach ($lines as $line) {
@@ -553,11 +576,17 @@ function getQueueActiveMembersSnapshot($queue)
             stripos($cleanLine, 'login was') !== FALSE
         );
         $isPausedMember = (
-            stripos($cleanLine, 'paused:') !== FALSE &&
-            stripos($cleanLine, 'login was') !== FALSE
+            stripos($cleanLine, '(paused)') !== FALSE ||
+            (
+                stripos($cleanLine, 'paused:') !== FALSE &&
+                stripos($cleanLine, 'login was') !== FALSE
+            )
         );
 
-        if ($isReady || $isPausedMember) {
+        if ($isPausedMember) {
+            $pausedExtensions[$ext] = TRUE;
+            $loggedExtensions[$ext] = TRUE;
+        } elseif ($isReady) {
             $activeExtensions[$ext] = TRUE;
             $loggedExtensions[$ext] = TRUE;
         } elseif ($isPendingSip) {
@@ -565,11 +594,17 @@ function getQueueActiveMembersSnapshot($queue)
         }
     }
 
+    foreach ($pausedExtensions as $ext => $ignored) {
+        unset($loggedExtensions[$ext]);
+        unset($activeExtensions[$ext]);
+    }
+
     return array(
         'ok' => TRUE,
         'pending_calls' => $pendingCalls,
         'active_extensions' => $activeExtensions,
         'logged_extensions' => $loggedExtensions,
+        'paused_extensions' => $pausedExtensions,
     );
 }
 
@@ -604,7 +639,9 @@ function getQueueAvailabilitySnapshot($queue)
         }
 
         // "Not in use" é o único estado considerado livre para nova discagem.
+        // Membro em pausa continua "Not in use" no Asterisk 11 e não pode originar.
         if (stripos($cleanLine, 'Not in use') === FALSE) continue;
+        if (stripos($cleanLine, '(paused)') !== FALSE) continue;
 
         if (preg_match('/(?:Local\/(\d+)@from-queue|(?:PJSIP|SIP|IAX2|Local)\/(\d+)|^\s*(\d+)\s*\()/i', $cleanLine, $matches)) {
             $ext = '';
