@@ -478,6 +478,12 @@ function editCampaign($pDB, $smarty, $module_name, $local_templates_dir)
     }
 }
 
+// O checkbox do Issabel sempre envia o hidden com "on" ou "off".
+function campaignOutCheckboxMarcado($nome)
+{
+    return isset($_POST[$nome]) && $_POST[$nome] === 'on';
+}
+
 function formEditCampaign($pDB, $smarty, $module_name, $local_templates_dir, $id_campaign = NULL)
 {
     require_once "libs/paloSantoQueue.class.php";
@@ -653,8 +659,8 @@ function formEditCampaign($pDB, $smarty, $module_name, $local_templates_dir, $id
             if (!isset($_POST['external_url']))        $_POST['external_url']        = $arrCampaign[0]['id_url'];
             if (!isset($_POST['external_url2']))        $_POST['external_url2']        = $arrCampaign[0]['id_url2'];
             if (!isset($_POST['external_url3']))        $_POST['external_url3']        = $arrCampaign[0]['id_url3'];
-            // Checkbox desmarcado não vem no POST. Só reaplica o valor salvo
-            // na abertura da tela; no save, ausência significa desligado.
+            // Na abertura, o POST ainda não traz o hidden do checkbox.
+            // No save, o Issabel envia on ou off e o valor postado prevalece.
             $bCampaignFormPosted = isset($_POST['save']) || isset($_POST['apply_changes']);
             if (!$bCampaignFormPosted && !isset($_POST['pause_if_no_available_agent'])) {
                 $_POST['pause_if_no_available_agent'] = (isset($arrCampaign[0]['pause_if_no_available_agent']) && (int)$arrCampaign[0]['pause_if_no_available_agent'] === 1) ? 'on' : '';
@@ -783,9 +789,9 @@ function formEditCampaign($pDB, $smarty, $module_name, $local_templates_dir, $id
                             ($_POST['external_url2'] == '') ? NULL : (int)$_POST['external_url2'],
                             ($_POST['external_url3'] == '') ? NULL : (int)$_POST['external_url3'],
                             (int)$_POST['retry_after_seconds'],
-                            isset($_POST['pause_if_no_available_agent']),
+                            campaignOutCheckboxMarcado('pause_if_no_available_agent'),
                             false,
-                            isset($_POST['predictive_amd']),
+                            campaignOutCheckboxMarcado('predictive_amd'),
                             $_POST['outbound_context'],
                             (int)$_POST['max_calls_per_trunk']);
                         if (is_null($id_campaign)) $bExito = FALSE;
@@ -807,9 +813,9 @@ function formEditCampaign($pDB, $smarty, $module_name, $local_templates_dir, $id
                             ($_POST['external_url2'] == '') ? NULL : (int)$_POST['external_url2'],
                             ($_POST['external_url3'] == '') ? NULL : (int)$_POST['external_url3'],
                             (int)$_POST['retry_after_seconds'],
-                            isset($_POST['pause_if_no_available_agent']),
+                            campaignOutCheckboxMarcado('pause_if_no_available_agent'),
                             false,
-                            isset($_POST['predictive_amd']),
+                            campaignOutCheckboxMarcado('predictive_amd'),
                             $_POST['outbound_context'],
                             (int)$_POST['max_calls_per_trunk']);
                     }

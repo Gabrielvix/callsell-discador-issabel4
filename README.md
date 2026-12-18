@@ -133,7 +133,7 @@ Patch `0008`: com ASR ~0% o fator **não** cai mais para 1:1; usa arranque / for
 - O console do agente soma pausa, hold e login só do agente da sessão
 - `getagentactivitysummary` lê a última sessão e a última pausa pelo maior `id` do dia
 - O `campaign_agent_guard` decide pela fila do Asterisk e usa ECCP só se o CLI falhar
-- Desmarcar **Predictive AMD dialing** grava `predictive_amd=0`; checkbox ausente no POST não é mais relido do banco
+- Desmarcar **Predictive AMD dialing** grava `predictive_amd=0`; o hidden do checkbox Issabel envia `off` e só `on` fica ligado
 
 ## O que uma instalação `--all` aplica
 
