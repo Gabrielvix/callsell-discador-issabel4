@@ -1,0 +1,69 @@
+# Issabel 4 — replicar o CallSell Discador
+
+Referência validada em CentOS 7 / PHP 5.4.16 / Asterisk 11 / MariaDB 5.5 / Issabel 4, com login de agente e discagem em produção.
+
+## Instalar
+
+```bash
+cd /usr/src
+git clone https://github.com/Gabrielvix/callsell-discador-issabel4.git
+cd callsell-discador-issabel4
+./install.sh --check --all --with-cron
+./install.sh --all --with-cron --reiniciar
+```
+
+`--reiniciar` desloga os agentes. O MariaDB não reinicia sozinho no Issabel 4:
+
+```bash
+service mariadb restart
+service issabeldialer restart
+```
+
+## O que o instalador faz no Issabel 4
+
+1. Detecta Issabel 4 e copia `modules/dialer-files/` para `/opt/issabel/dialer`, preservando `dialerd.conf`.
+2. Aplica índices com `scripts/apply-indices.sh` (MariaDB 5.5 não aceita `ADD INDEX IF NOT EXISTS`).
+3. Instala `campaign_out`, `agent_console` e `/reciclar`.
+4. Gera certificado ECCP **RSA**. PHP 5.4 falha o TLS com ECDSA. Se já existir certificado ECDSA, ele é regenerado.
+5. Instala o cron do `campaign_agent_guard`.
+6. Corrige o destino de congestionamento em `page.routing.php`.
+
+## Login do agente
+
+O console autentica no MySQL e no ECCP (porta 20005, TLS).
+
+| Item | Valor no pacote |
+|---|---|
+| DSN | `mysql://asterisk:asterisk@localhost/call_center` |
+| ECCP | TLS na 20005 |
+| Certificado | RSA-2048 em `/etc/issabel/dialer/eccp.pem` |
+| Guard | só reativa campanha com `auto_paused_no_agent = 1` |
+
+Arquivos:
+
+- `modules/agent_console/configs/default.conf.php`
+- `modules/agent_console/libs/agent_console_db.php`
+- `modules/agent_console/libs/paloSantoConsola.class.php` (fallback de `random_bytes`)
+- `modules/dialer-files/MultiplexServer.class.php` (TLS no PHP 5.4)
+- `modules/dialer-files/eccp-cert.sh`
+
+Checagem rápida depois da instalação:
+
+```bash
+php -r '$c=stream_context_create(["ssl"=>["verify_peer"=>false,"verify_peer_name"=>false,"allow_self_signed"=>true]]); $fp=@stream_socket_client("tls://127.0.0.1:20005",$e,$s,5,STREAM_CLIENT_CONNECT,$c); echo $fp?"ECCP TLS OK\n":"ECCP TLS FAIL\n";'
+grep cadena_dsn /var/www/html/modules/agent_console/configs/default.conf.php
+openssl x509 -in /etc/issabel/dialer/eccp.pem -noout -text | grep 'Public Key Algorithm'
+```
+
+O algoritmo esperado no Issabel 4 é `rsaEncryption`.
+
+## Agressividade
+
+`INSERT IGNORE` não sobrescreve `valor_config` já existente. Servidor novo recebe os padrões do pacote (fator 17, overcommit e preditivo ligados, teto global 100). Servidor que já tinha valores de operação mantém esses valores.
+
+## Backup
+
+A instalação grava:
+
+- `/var/backups/callsell-discador/<data>/`
+- `/var/backups/callsell-discador-modules-<data>/`

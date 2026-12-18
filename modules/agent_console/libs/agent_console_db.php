@@ -15,7 +15,7 @@ function agent_console_dsnCallCenter()
             return $arrConfModule['cadena_dsn'];
         }
     }
-    return 'mysql://callcenter:callcenter@localhost/call_center';
+    return 'mysql://asterisk:asterisk@localhost/call_center';
 }
 
 function agent_console_obtenerDBCallCenter()

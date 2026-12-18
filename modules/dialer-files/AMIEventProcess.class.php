@@ -3007,7 +3007,7 @@ Uniqueid: 1429642067.241008
         if ($this->DEBUG) {
             $this->_log->output('DEBUG: '.__METHOD__.': call lookup result: '.
                 'llamada='.(!is_null($llamada) ? 'FOUND(uid='.$llamada->uniqueid.')' : 'NULL').
-                ' timestamp_link='.(!is_null($llamada) ? ($llamada->timestamp_link ?? 'NULL') : 'N/A').
+                ' timestamp_link='.(!is_null($llamada) ? (isset($llamada->timestamp_link) ? $llamada->timestamp_link : 'NULL') : 'N/A').
                 ' agente='.(!is_null($llamada) && !is_null($llamada->agente) ? $llamada->agente->channel : 'NULL').
                 ' sChannel='.$sChannel.
                 ' | ES: resultado de búsqueda de llamada');

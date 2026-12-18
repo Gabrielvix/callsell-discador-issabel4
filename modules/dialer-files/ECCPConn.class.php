@@ -840,7 +840,7 @@ class ECCPConn
                 campaign_external_url url3 ON campaign.id_url3 = url3.id AND url3.active = 1
             WHERE 
                 campaign.id = ?
-            LEER_CAMPANIA;
+LEER_CAMPANIA;
             $sql_forms = 'SELECT DISTINCT id_form FROM campaign_form WHERE id_campaign = ?';
             break;
         case 'incoming':
@@ -877,7 +877,7 @@ class ECCPConn
                 campaign_external_url url3 ON campaign_entry.id_url3 = url3.id AND url3.active = 1
             WHERE 
                 campaign_entry.id = ?
-            LEER_CAMPANIA;
+LEER_CAMPANIA;
             $sql_forms = 'SELECT DISTINCT id_form FROM campaign_form_entry WHERE id_campaign = ?';
             break;
         }

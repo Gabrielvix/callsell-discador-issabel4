@@ -1,5 +1,26 @@
 <?php
 
+if (!function_exists('array_column')) {
+    function array_column($array, $columnKey, $indexKey = null)
+    {
+        $result = array();
+        if (!is_array($array)) {
+            return $result;
+        }
+        foreach ($array as $row) {
+            if (!is_array($row) || !array_key_exists($columnKey, $row)) {
+                continue;
+            }
+            if ($indexKey !== null && array_key_exists($indexKey, $row)) {
+                $result[$row[$indexKey]] = $row[$columnKey];
+            } else {
+                $result[] = $row[$columnKey];
+            }
+        }
+        return $result;
+    }
+}
+
 function reciclarWeekdayLabels()
 {
     return array(

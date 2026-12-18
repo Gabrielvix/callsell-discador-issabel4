@@ -188,6 +188,13 @@ class ECCP
         $rContexto = stream_context_create(array('ssl' => $aOpcionesSSL));
         $this->_hConn = @stream_socket_client($sUrlConexion, $errno, $errstr,
             ini_get('default_socket_timeout'), STREAM_CLIENT_CONNECT, $rContexto);
+        /* Issabel 4 legado ainda pode falar ECCP em texto claro. Se o TLS
+         * falhar, tenta TCP para não derrubar o login durante a transição. */
+        if (!$this->_hConn) {
+            $sUrlPlano = "tcp://$server:$iPuerto";
+            $this->_hConn = @stream_socket_client($sUrlPlano, $errno, $errstr,
+                ini_get('default_socket_timeout'), STREAM_CLIENT_CONNECT);
+        }
         if (!$this->_hConn) throw new ECCPConnFailedException("$sUrlConexion: ($errno) $errstr", $errno);
 
         return $this->login($username, $secret);

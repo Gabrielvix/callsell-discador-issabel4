@@ -132,6 +132,19 @@ install_schema() {
         "ALTER TABLE \`campaign\` ADD COLUMN \`outbound_context\` VARCHAR(80) NULL DEFAULT NULL"
     ensure_column campaign max_calls_per_trunk \
         "ALTER TABLE \`campaign\` ADD COLUMN \`max_calls_per_trunk\` INT(10) UNSIGNED NOT NULL DEFAULT 1"
+    ensure_column campaign id_url2 \
+        "ALTER TABLE \`campaign\` ADD COLUMN \`id_url2\` INT(10) UNSIGNED NULL DEFAULT NULL"
+    ensure_column campaign id_url3 \
+        "ALTER TABLE \`campaign\` ADD COLUMN \`id_url3\` INT(10) UNSIGNED NULL DEFAULT NULL"
+
+    local has_entry_table
+    has_entry_table="$(cc_mysql -N -e "SHOW TABLES LIKE 'campaign_entry';" 2>/dev/null | wc -l || true)"
+    if [ "${has_entry_table// /}" != "0" ]; then
+        ensure_column campaign_entry id_url2 \
+            "ALTER TABLE \`campaign_entry\` ADD COLUMN \`id_url2\` INT(10) UNSIGNED NULL DEFAULT NULL"
+        ensure_column campaign_entry id_url3 \
+            "ALTER TABLE \`campaign_entry\` ADD COLUMN \`id_url3\` INT(10) UNSIGNED NULL DEFAULT NULL"
+    fi
 
     ensure_column calls disposition_code \
         "ALTER TABLE \`calls\` ADD COLUMN \`disposition_code\` VARCHAR(32) NULL DEFAULT NULL"
@@ -270,6 +283,23 @@ verify_required_files() {
         log "classificação no agent console desligada (ENABLE_CALL_DISPOSITION=false)"
     else
         warn "javascript.js sem ENABLE_CALL_DISPOSITION=false — o popup de classificação pode voltar"
+        missing=1
+    fi
+    local dsn_conf dsn_db
+    if [ "$MODE" = "check" ]; then
+        dsn_conf="$PKG_DIR/modules/agent_console/configs/default.conf.php"
+        dsn_db="$PKG_DIR/modules/agent_console/libs/agent_console_db.php"
+    else
+        dsn_conf="$WWW_ROOT/modules/agent_console/configs/default.conf.php"
+        dsn_db="$WWW_ROOT/modules/agent_console/libs/agent_console_db.php"
+    fi
+    if grep -q 'callcenter:callcenter@localhost/call_center' "$dsn_conf" "$dsn_db" 2>/dev/null; then
+        warn "agent_console ainda usa DSN callcenter:callcenter — login do agente quebra no Issabel 4"
+        missing=1
+    elif grep -q 'asterisk:asterisk@localhost/call_center' "$dsn_conf" && grep -q 'asterisk:asterisk@localhost/call_center' "$dsn_db"; then
+        log "DSN do agent_console: asterisk:asterisk (Issabel 4)"
+    else
+        warn "DSN do agent_console não encontrado — login do agente pode falhar"
         missing=1
     fi
     [ "$missing" = 0 ] || die "instalação incompleta — arquivos obrigatórios ausentes"

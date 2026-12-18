@@ -128,8 +128,9 @@ foreach ($campaigns as $campaign) {
         continue;
     }
 
-    if (!$isActive && $available && $withinWindow && $hasDialableContacts) {
-        $stmt = $pdo->prepare("UPDATE campaign SET estatus = 'A', auto_paused_no_agent = 0 WHERE id = ? AND estatus = 'I'");
+    $wasAutoPaused = isset($campaign['auto_paused_no_agent']) && (int)$campaign['auto_paused_no_agent'] === 1;
+    if (!$isActive && $wasAutoPaused && $available && $withinWindow && $hasDialableContacts) {
+        $stmt = $pdo->prepare("UPDATE campaign SET estatus = 'A', auto_paused_no_agent = 0 WHERE id = ? AND estatus = 'I' AND auto_paused_no_agent = 1");
         $stmt->execute(array($campaignId));
         guardLog('campaign-action', "id=$campaignId action=auto-activate reason=eligible-agent-in-window-and-dialable");
         continue;

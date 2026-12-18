@@ -1,11 +1,10 @@
-# CallSell Discador - tuning do MariaDB para Issabel 5 + discador.
-# Instalado pelo callsell-discador em /etc/my.cnf.d/. Requer reinício do MariaDB.
-# Dimensionado para servidor com ~8 GB de RAM e base call_center + asteriskcdrdb ~1-2 GB.
+# CallSell Discador - tuning do MariaDB.
+# Instalado em /etc/my.cnf.d/. Requer reinício do MariaDB.
+# Dimensionado para servidor com ~8 GB de RAM.
 
 [mysqld]
 # Padrão era 128M: insuficiente para calls/cel/cdr. Ajuste para ~15-25% da RAM.
 innodb_buffer_pool_size        = 1G
-innodb_log_file_size           = 256M
 innodb_flush_log_at_trx_commit = 2
 innodb_flush_method            = O_DIRECT
 

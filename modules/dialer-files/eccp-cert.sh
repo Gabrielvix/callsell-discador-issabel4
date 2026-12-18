@@ -23,6 +23,8 @@
 # Environment:
 #   ECCP_CERT_MODE=generate|generate-san|copy
 #     generate      (default) dedicated self-signed ECDSA P-256, no SAN.
+#                   PHP < 5.6 (Issabel 4) uses RSA-2048 instead: the ECCP
+#                   client on that PHP cannot complete an ECDSA handshake.
 #                   Reachable by any name or IP; pin the fingerprint for MITM
 #                   protection.
 #     generate-san  same, but with SANs for localhost, this host's names and
@@ -83,6 +85,14 @@ generate_selfsigned() {
     fi
     local sanopt=""
     [ "$CERT_MODE" = "generate-san" ] && sanopt="-addext subjectAltName=$(build_san)"
+    # PHP 5.4/5.5 (Issabel 4) fails the TLS handshake against ECDSA certificates.
+    if php_needs_rsa; then
+        openssl req -x509 -newkey rsa:2048 \
+            -sha256 -nodes -days 3650 \
+            -subj "/C=--/O=Issabel/OU=CallCenter/CN=issabel-eccp" \
+            -keyout "$KEY_FILE" -out "$CERT_FILE" >/dev/null 2>&1
+        return $?
+    fi
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
         -sha256 -nodes -days 3650 \
         -subj "/C=--/O=Issabel/OU=CallCenter/CN=issabel-eccp" \
@@ -90,19 +100,36 @@ generate_selfsigned() {
         -keyout "$KEY_FILE" -out "$CERT_FILE" >/dev/null 2>&1
 }
 
+php_needs_rsa() {
+    php -r 'exit(PHP_VERSION_ID < 50600 ? 0 : 1);' 2>/dev/null
+}
+
+cert_is_ecdsa() {
+    openssl x509 -in "$1" -noout -text 2>/dev/null | grep -q 'id-ecPublicKey'
+}
+
 do_install() {
     local force=false
     [ "$1" = "--force" ] && force=true
 
     if [ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ] && [ "$force" = false ]; then
-        echo -e "${GREEN}ECCP TLS certificate already present at $CERT_FILE - keeping it${NC}"
-        return 0
+        # PHP 5.4 fails the TLS handshake against ECDSA. Login do agente
+        # depende desse certificado; regenera RSA em Issabel 4.
+        if php_needs_rsa && cert_is_ecdsa "$CERT_FILE"; then
+            echo -e "${YELLOW}ECDSA certificate is incompatible with PHP < 5.6 - regenerating RSA${NC}"
+        else
+            echo -e "${GREEN}ECCP TLS certificate already present at $CERT_FILE - keeping it${NC}"
+            return 0
+        fi
     fi
 
     mkdir -p "$CERT_DIR" || return 1
 
     local mode="$CERT_MODE"
     if [ "$mode" = "generate-san" ]; then mode="generate"; fi
+    if php_needs_rsa; then
+        mode="generate"
+    fi
     if [ "$mode" = "copy" ] && { [ ! -r "$SRC_CERT" ] || [ ! -r "$SRC_KEY" ]; }; then
         echo -e "${YELLOW}Issabel certificate not found at $SRC_CERT - generating a dedicated one instead${NC}"
         mode="generate"
@@ -120,6 +147,8 @@ do_install() {
             /bin/cp -f "$SRC_KEY"  "$KEY_FILE"  || return 1
         elif [ "$CERT_MODE" = "generate-san" ]; then
             echo "Generated a dedicated ECDSA P-256 certificate (with SANs) for ECCP use"
+        elif php_needs_rsa; then
+            echo "Generated a dedicated RSA-2048 certificate for ECCP use"
         else
             echo "Generated a dedicated ECDSA P-256 certificate for ECCP use"
         fi

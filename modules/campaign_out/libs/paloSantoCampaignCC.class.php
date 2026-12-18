@@ -850,6 +850,93 @@ SQL_UPDATE_CAMPAIGN;
         return (is_array($row) && isset($row['n'])) ? (int)$row['n'] : 0;
     }
 
+    /**
+     * Cria campanha filha com os mesmos dados para reciclagem de contatos.
+     *
+     * @param int $idCampaign
+     * @return int|null
+     */
+    function campaignRecyclo($idCampaign)
+    {
+        $sPeticionSQL = <<<SQL_INSERT_RECYCLO
+INSERT INTO campaign (name, max_canales, retries, trunk, context, queue, datetime_init, datetime_end,
+daytime_init, daytime_end, script, id_url)
+SELECT CONCAT(name,' Reciclado') as name, max_canales, retries, trunk, context, queue,
+datetime_init, datetime_end, daytime_init, daytime_end, script, id_url
+FROM campaign
+WHERE id = ?
+SQL_INSERT_RECYCLO;
+        $paramSQL = array($idCampaign);
+        $id_campaign = NULL;
+        if ($this->_DB->genQuery($sPeticionSQL, $paramSQL)) {
+            $id_campaign = $this->_DB->getLastInsertId();
+            if ($id_campaign === FALSE) {
+                $this->errMsg = $this->_DB->errMsg;
+                $id_campaign = NULL;
+            }
+        } else {
+            $this->errMsg = $this->_DB->errMsg;
+        }
+        return $id_campaign;
+    }
+
+    /**
+     * Copia para a campanha reciclada os telefones que ainda nao tiveram sucesso.
+     *
+     * @param int $idCampaign
+     * @return bool
+     */
+    function clearCalls($idCampaign)
+    {
+        $newid = $this->campaignRecyclo($idCampaign);
+        if (is_null($newid)) {
+            return FALSE;
+        }
+
+        $sqlClear = <<<SQL_UPDATE_CAMPAIGN
+INSERT INTO calls (id_campaign, phone)
+SELECT ?, phone
+FROM calls c
+WHERE c.id_campaign = ? AND c.status not like 'Success'
+SQL_UPDATE_CAMPAIGN;
+
+        $this->_DB->beginTransaction();
+        $r = $this->_DB->genQuery($sqlClear, array($newid, $idCampaign));
+        if (!$r) {
+            $this->errMsg = $this->_DB->errMsg;
+            $this->_DB->rollBack();
+            return FALSE;
+        }
+        $this->_DB->commit();
+
+        return TRUE;
+    }
+
+    function delete_campaignrecyclo($idCampaign)
+    {
+        $listaSQL = array(
+            'UPDATE campaign SET estatus = "T" WHERE id = ?',
+            'DELETE FROM call_recording WHERE id_call_outgoing IN (SELECT id from calls WHERE id_campaign = ? AND status not like "Success")',
+            'DELETE FROM call_attribute WHERE id_call IN (SELECT id from calls WHERE id_campaign = ? AND status not like "Success")',
+            'DELETE FROM form_data_recolected WHERE id_calls IN (SELECT id from calls WHERE id_campaign = ? AND status not like "Success")',
+            'DELETE call_progress_log FROM call_progress_log, calls '.
+                'WHERE call_progress_log.id_call_outgoing = calls.id AND calls.id_campaign = ? AND status not like "Success"',
+            'DELETE FROM calls WHERE id_campaign = ? AND status not like "Success"',
+        );
+
+        $this->_DB->beginTransaction();
+        foreach ($listaSQL as $sql) {
+            $r = $this->_DB->genQuery($sql, array($idCampaign));
+            if (!$r) {
+                $this->errMsg = $this->_DB->errMsg;
+                $this->_DB->rollBack();
+                return FALSE;
+            }
+        }
+        $this->_DB->commit();
+        return TRUE;
+    }
+
     function delete_campaign($idCampaign)
     {
         $listaSQL = array(

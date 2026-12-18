@@ -84,7 +84,16 @@ class PaloSantoConsola
             // EN: Random password per install: nobody needs the plaintext,
             // because the hash itself is inserted and sent, and Request_login
             // accepts it (md5_password = ?).
-            $sPasswordECCP = md5(random_bytes(32));
+            if (function_exists('random_bytes')) {
+                $sPasswordECCP = md5(random_bytes(32));
+            } else {
+                $sRand = function_exists('openssl_random_pseudo_bytes')
+                    ? openssl_random_pseudo_bytes(32) : FALSE;
+                if ($sRand === FALSE || $sRand === '') {
+                    $sRand = uniqid((string)mt_rand(), TRUE);
+                }
+                $sPasswordECCP = md5($sRand);
+            }
 
             // Verificar si existe la contraseña de ECCP, e insertar si necesario
             // EN: Verify if ECCP password exists, and insert if necessary

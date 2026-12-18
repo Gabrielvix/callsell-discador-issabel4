@@ -660,17 +660,20 @@ class AMIClientConn extends MultiplexConn
                 array_unshift($this->_queue_requests, $head_req);
             $head_req = NULL;
         }
+        $eWait = NULL;
         try {
             $r = $this->_send_next_request();
             $r = ($r && !$async) ? $this->wait_response($parameters['ActionID']) : NULL;
-        } finally {
-            /* try/finally: una excepción dentro de la espera no debe dejar el
+        } catch (Exception $eWait) {
+            /* Una excepción dentro de la espera no debe dejar el
              * contador elevado, o el guard rechazaría todo comando síncrono
-             * para siempre. try/finally: an exception inside the wait must not
+             * para siempre. An exception inside the wait must not
              * leave the counter raised, or the guard would refuse every
              * synchronous command forever. */
             if (!$async) $this->_sync_wait--;
+            throw $eWait;
         }
+        if (!$async) $this->_sync_wait--;
         return $r;
     }
 

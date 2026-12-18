@@ -368,9 +368,16 @@ class MultiplexServer
         /* TLS 1.3 is required; all of its suites are AEAD (the negotiated one
          * is TLS_AES_256_GCM_SHA384). TLS 1.2 is only allowed if this
          * PHP/OpenSSL installation does not know about TLS 1.3. */
-        $iMetodo = defined('STREAM_CRYPTO_METHOD_TLSv1_3_SERVER')
-            ? STREAM_CRYPTO_METHOD_TLSv1_3_SERVER
-            : STREAM_CRYPTO_METHOD_TLSv1_2_SERVER;
+        if (defined('STREAM_CRYPTO_METHOD_TLSv1_3_SERVER')) {
+            $iMetodo = STREAM_CRYPTO_METHOD_TLSv1_3_SERVER;
+        } elseif (defined('STREAM_CRYPTO_METHOD_TLSv1_2_SERVER')) {
+            $iMetodo = STREAM_CRYPTO_METHOD_TLSv1_2_SERVER;
+        } elseif (defined('STREAM_CRYPTO_METHOD_TLS_SERVER')) {
+            /* PHP 5.4 / Issabel 4: TLS_SERVER e o metodo disponivel. */
+            $iMetodo = STREAM_CRYPTO_METHOD_TLS_SERVER;
+        } else {
+            $iMetodo = STREAM_CRYPTO_METHOD_SSLv23_SERVER;
+        }
 
         $r = @stream_socket_enable_crypto($this->_conexiones[$sKey]['socket'], TRUE, $iMetodo);
         if ($r === TRUE) {

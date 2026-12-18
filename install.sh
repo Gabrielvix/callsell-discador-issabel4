@@ -1,7 +1,7 @@
 #!/bin/bash
-# CallSell Discador - discador + módulos Issabel 5 (campaign_out, tabulação, reciclar).
+# CallSell Discador - discador + módulos Issabel 4/5 (campaign_out, tabulação, reciclar).
 #
-#   curl -fsSL https://raw.githubusercontent.com/${CALLSELL_GITHUB:-Gabrielvix/callsell-discador}/main/install.sh | bash -s -- [opções]
+#   curl -fsSL https://raw.githubusercontent.com/${CALLSELL_GITHUB:-Gabrielvix/callsell-discador-issabel4}/main/install.sh | bash -s -- [opções]
 #
 # Opções:
 #   --check               Só verifica e mostra o que seria feito (não altera nada)
@@ -17,8 +17,8 @@
 #   -h, --help            Ajuda
 set -euo pipefail
 
-CALLSELL_VERSION="1.4.0"
-CALLSELL_GITHUB="${CALLSELL_GITHUB:-Gabrielvix/callsell-discador}"
+CALLSELL_VERSION="1.5.0"
+CALLSELL_GITHUB="${CALLSELL_GITHUB:-Gabrielvix/callsell-discador-issabel4}"
 CALLSELL_REF="${CALLSELL_REF:-main}"
 UPSTREAM_URL="https://github.com/ISSABELPBX/callcenter-issabel5.git"
 UPSTREAM_COMMIT="7b1b772"
@@ -30,6 +30,7 @@ MODE="apply"; RESTART=false; WITH_CNF=true; ROLLBACK_DIR=""
 CNF_CHANGED=false
 WITH_MODULES=false; ONLY_MODULES=false
 MOD_CRON=false; MOD_AMD=false
+ISSABEL_MAJOR=0
 
 log()  { echo -e "\033[1;32m[callsell]\033[0m $*"; }
 warn() { echo -e "\033[1;33m[callsell] AVISO:\033[0m $*" >&2; }
@@ -82,7 +83,11 @@ resolve_pkg_dir() {
     fi
     PKG_DIR="/usr/src/callsell-discador"
     log "Baixando pacote ${CALLSELL_GITHUB}@${CALLSELL_REF} em ${PKG_DIR}"
-    command -v git >/dev/null || dnf -y install git
+    if ! command -v git >/dev/null; then
+        if command -v dnf >/dev/null; then dnf -y install git
+        else yum -y install git
+        fi
+    fi
     rm -rf "$PKG_DIR"
     git clone -q --depth 1 -b "$CALLSELL_REF" "https://github.com/${CALLSELL_GITHUB}.git" "$PKG_DIR"
 }
@@ -98,11 +103,33 @@ install_modules() {
     bash "$PKG_DIR/scripts/install-modules.sh" "${args[@]+"${args[@]}"}"
 }
 
+detect_issabel_major() {
+    local ver
+    ver="$(rpm -q --qf '%{VERSION}' issabel-framework 2>/dev/null || true)"
+    case "$ver" in
+        5*) ISSABEL_MAJOR=5 ;;
+        4*) ISSABEL_MAJOR=4 ;;
+        *)
+            if grep -qE 'release 8|Linux release 8' /etc/redhat-release 2>/dev/null; then
+                ISSABEL_MAJOR=5
+            else
+                ISSABEL_MAJOR=4
+            fi
+            ;;
+    esac
+}
+
 preflight() {
     [ "$(id -u)" -eq 0 ] || die "execute como root"
-    grep -q "release 8" /etc/redhat-release 2>/dev/null || warn "testado apenas em Rocky/Alma 8"
-    rpm -q issabel-framework >/dev/null 2>&1 || die "Issabel 5 não encontrado"
-    for c in patch php mysql systemctl; do command -v "$c" >/dev/null || die "comando ausente: $c"; done
+    rpm -q issabel-framework >/dev/null 2>&1 || die "Issabel não encontrado (issabel-framework)"
+    detect_issabel_major
+    if [ "$ISSABEL_MAJOR" = "5" ]; then
+        grep -q "release 8" /etc/redhat-release 2>/dev/null || warn "Issabel 5 testado apenas em Rocky/Alma 8"
+        command -v patch >/dev/null || die "comando ausente: patch"
+    else
+        log "Issabel 4 detectado — instalando snapshot do discador compatível com PHP 5.4"
+    fi
+    for c in php mysql; do command -v "$c" >/dev/null || die "comando ausente: $c"; done
     MYSQL_ROOT_PWD="$(sed -n 's/^mysqlrootpwd=//p' /etc/issabel.conf 2>/dev/null || true)"
     [ -n "$MYSQL_ROOT_PWD" ] || die "mysqlrootpwd não encontrado em /etc/issabel.conf"
     MYCNF="$(mktemp)"; chmod 600 "$MYCNF"
@@ -117,6 +144,9 @@ install_base_dialer() {
         log "Discador base encontrado em $DIALER_DIR"
         return
     fi
+    if [ "$ISSABEL_MAJOR" = "4" ]; then
+        die "discador Issabel 4 não encontrado em $DIALER_DIR"
+    fi
     [ "$MODE" = "check" ] && { log "[check] instalaria callcenter-issabel5 @ $UPSTREAM_COMMIT"; return; }
     log "Instalando callcenter-issabel5 @ $UPSTREAM_COMMIT"
     command -v git >/dev/null || dnf -y install git
@@ -124,6 +154,56 @@ install_base_dialer() {
     git clone -q "$UPSTREAM_URL" /usr/src/callcenter-issabel5
     git -C /usr/src/callcenter-issabel5 checkout -q "$UPSTREAM_COMMIT"
     bash /usr/src/callcenter-issabel5/build/5.0/install-issabel-callcenter.sh --local
+}
+
+# Issabel 4: o upstream é outro código-base. Instala o snapshot já patchado,
+# preservando dialerd.conf, logs e PID.
+install_dialer_snapshot() {
+    local src="$PKG_DIR/modules/dialer-files"
+    [ -d "$src" ] || die "snapshot do discador ausente: $src"
+    [ -f "$src/CampaignProcess.class.php" ] || die "snapshot incompleto"
+    local f
+    for f in "$src"/*.php "$src"/dialerd; do
+        php -l "$f" >/dev/null || die "erro de sintaxe no snapshot: $(basename "$f")"
+    done
+    if [ "$MODE" = "check" ]; then
+        log "[check] instalaria snapshot do discador em $DIALER_DIR (preserva dialerd.conf)"
+        return
+    fi
+    log "Instalando snapshot do discador (Issabel 4 / PHP 5.4)"
+    local f
+    for f in "$src"/*; do
+        local base; base="$(basename "$f")"
+        case "$base" in
+            dialerd.conf|dialerd.conf.example|dialerd.log*|dialerd.pid) continue ;;
+        esac
+        if [ -d "$f" ]; then
+            rm -rf "$DIALER_DIR/$base"
+            cp -a "$f" "$DIALER_DIR/$base"
+        else
+            cp -a "$f" "$DIALER_DIR/$base"
+        fi
+    done
+    chmod 755 "$DIALER_DIR/dialerd"
+    [ -f "$DIALER_DIR/eccp-cert.sh" ] && chmod 755 "$DIALER_DIR/eccp-cert.sh"
+    for f in "$DIALER_DIR"/*.php "$DIALER_DIR"/dialerd; do
+        php -l "$f" >/dev/null || die "erro de sintaxe no discador: $(basename "$f")"
+    done
+    chown -R asterisk:asterisk "$DIALER_DIR"
+    echo "$CALLSELL_VERSION" > "$DIALER_DIR/.callsell-version"
+    log "snapshot do discador instalado"
+}
+
+install_eccp_cert() {
+    local script="$DIALER_DIR/eccp-cert.sh"
+    [ -x "$script" ] || script="$PKG_DIR/modules/dialer-files/eccp-cert.sh"
+    [ -f "$script" ] || { warn "eccp-cert.sh ausente — ECCP TLS pode não subir"; return; }
+    if [ "$MODE" = "check" ]; then
+        log "[check] instalaria certificado TLS do ECCP"
+        return
+    fi
+    log "Garantindo certificado TLS do ECCP"
+    bash "$script" install
 }
 
 backup() {
@@ -196,9 +276,15 @@ apply_patches() {
 }
 
 apply_sql() {
+    if [ "$MODE" = "check" ]; then
+        log "[check] aplicaria índices e defaults do discador"
+        return
+    fi
+    log "SQL: índices"
+    bash "$PKG_DIR/scripts/apply-indices.sh" "$MYCNF"
     local s
-    for s in "$PKG_DIR"/sql/*.sql; do
-        if [ "$MODE" = "check" ]; then log "[check] executaria $(basename "$s")"; continue; fi
+    for s in "$PKG_DIR"/sql/002-config-discador.sql "$PKG_DIR"/sql/003-config-tetos-seguranca.sql; do
+        [ -f "$s" ] || continue
         log "SQL: $(basename "$s")"
         sql < "$s" >/dev/null
     done
@@ -244,20 +330,24 @@ fix_outbound_congestion() {
         log "[check] corrigiria destino de congestionamento em page.routing.php"
         return
     fi
-    python3 - "$f" <<'PY'
-import pathlib, sys
-path = pathlib.Path(sys.argv[1])
-text = path.read_text()
-old = "$dest = $goto ? $_REQUEST[$goto . '0'] : '';"
-new = (
-    "$dest = ($goto !== '' && isset($_REQUEST[$goto]))\n"
-    "    ? $_REQUEST[$goto]\n"
-    "    : (($goto !== '' && isset($_REQUEST[$goto . '0'])) ? $_REQUEST[$goto . '0'] : '');"
-)
-if old not in text:
-    sys.exit(2)
-path.write_text(text.replace(old, new, 1))
-PY
+    local phpfix
+    phpfix="$(mktemp)"
+    cat > "$phpfix" <<'PHP'
+<?php
+$path = $argv[1];
+$text = file_get_contents($path);
+$old = '$dest = $goto ? $_REQUEST[$goto . \'0\'] : \'\';';
+$new = '$dest = ($goto !== \'\' && isset($_REQUEST[$goto]))
+    ? $_REQUEST[$goto]
+    : (($goto !== \'\' && isset($_REQUEST[$goto . \'0\'])) ? $_REQUEST[$goto . \'0\'] : \'\');';
+if (strpos($text, $old) === false) {
+    fwrite(STDERR, "trecho de congestionamento nao encontrado\n");
+    exit(2);
+}
+file_put_contents($path, str_replace($old, $new, $text));
+PHP
+    php "$phpfix" "$f" || { rm -f "$phpfix"; die "falha ao corrigir destino de congestionamento em $f"; }
+    rm -f "$phpfix"
     log "destino de congestionamento corrigido em $f"
 }
 
@@ -312,13 +402,22 @@ restart_services() {
         return
     fi
     if $CNF_CHANGED; then
-        log "reiniciando MariaDB"
-        systemctl restart mariadb
+        if [ "$ISSABEL_MAJOR" = "4" ]; then
+            warn "tuning do MariaDB instalado; reinicie o MariaDB fora do expediente: service mariadb restart"
+        else
+            log "reiniciando MariaDB"
+            systemctl restart mariadb
+        fi
     fi
     log "reiniciando issabeldialer"
-    systemctl restart issabeldialer
-    sleep 5
-    systemctl is-active --quiet issabeldialer || die "issabeldialer não subiu; veja journalctl -u issabeldialer"
+    if command -v systemctl >/dev/null && systemctl list-unit-files 2>/dev/null | grep -q issabeldialer; then
+        systemctl restart issabeldialer
+        sleep 5
+        systemctl is-active --quiet issabeldialer || die "issabeldialer não subiu; veja /opt/issabel/dialer/dialerd.log"
+    else
+        service issabeldialer restart
+        sleep 5
+    fi
 }
 
 restore_dialer() {
@@ -344,19 +443,33 @@ main() {
     log "CallSell Discador $CALLSELL_VERSION (modo: $MODE)"
 
     if $ONLY_MODULES; then
+        if [ "$ISSABEL_MAJOR" = "4" ]; then
+            install_base_dialer
+            [ "$MODE" = "apply" ] && backup
+            install_dialer_snapshot
+            install_eccp_cert
+        fi
         install_modules
         apply_platform_fixes
+        if [ "$ISSABEL_MAJOR" = "4" ]; then
+            restart_services
+        fi
         log "concluído (somente módulos)"
         exit 0
     fi
 
     install_base_dialer
     [ "$MODE" = "apply" ] && backup
-    apply_patches
+    if [ "$ISSABEL_MAJOR" = "4" ]; then
+        install_dialer_snapshot
+    else
+        apply_patches
+    fi
     apply_sql
     apply_mariadb_cnf
     apply_cel_retencao
     install_modules
+    install_eccp_cert
     apply_platform_fixes
     restart_services
     log "concluído"
