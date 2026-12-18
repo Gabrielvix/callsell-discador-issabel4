@@ -7,7 +7,7 @@ Pacote único para replicar no Issabel 5 (Rocky 8 / Asterisk 16) e no Issabel 4 
 - **agent_console** — console do agente **sem popup de classificação** e sem webphone embutido
 - **reciclar** — app `/reciclar` por status/tabulação
 
-Versão do pacote: **1.5.0**. Upstream do discador no Issabel 5: `callcenter-issabel5` commit `7b1b772` (v5.5.40). No Issabel 4 o instalador copia o snapshot em `modules/dialer-files/`.
+Versão do pacote: **1.5.1**. Upstream do discador no Issabel 5: `callcenter-issabel5` commit `7b1b772` (v5.5.40). No Issabel 4 o instalador copia o snapshot em `modules/dialer-files/`.
 
 ## Instalação recomendada (servidor novo / espelho)
 
@@ -18,6 +18,9 @@ cd callsell-discador-issabel4
 
 # Tudo: discador + módulos + cron do guard
 ./install.sh --all --with-cron --reiniciar
+
+# Se o disco estiver curto, limpe logs na mesma janela:
+./install.sh --all --with-cron --limpar-logs --reiniciar
 ```
 
 O mesmo comando vale para Issabel 4 e Issabel 5. `--reiniciar` desloga os agentes; use fora do expediente.
@@ -42,6 +45,7 @@ Detalhes do Issabel 4: [`docs/ISSABEL4.md`](docs/ISSABEL4.md).
 | `--with-amd` | Dialplan genérico `[campaign-amd]` |
 | `--reiniciar` | Reinicia `issabeldialer` (desloga agentes) |
 | `--sem-mariadb-cnf` | Não instala tuning MariaDB |
+| `--limpar-logs` | Limpa logs operacionais; preserva gravações e bancos CDR |
 | `--rollback DIR` | Restaura backup do discador |
 
 Só módulos:
@@ -119,6 +123,10 @@ Patch `0008`: com ASR ~0% o fator **não** cai mais para 1:1; usa arranque / for
 - Rota de saída: corrige o destino de congestionamento que o Issabel gravava vazio
 - `trunkbalance` só é desativado quando o módulo está ligado **e** a tabela não tem regra
 - No Issabel 4 o MariaDB **não** é reiniciado automaticamente; faça `service mariadb restart` fora do expediente depois do tuning
+- O instalador cria `audit.login_extension` (login do agente no schema antigo do Issabel 4)
+- O instalador desliga verbose/debug do log Asterisk `full`
+- `--limpar-logs` apaga só logs; gravações, `sqlite.db` e `master.db` ficam
+- Os tetos 80/100/30 são o padrão seguro para 4 vCPU; o instalador só relata CPU, sem subir teto sozinho
 
 ## O que uma instalação `--all` aplica
 
@@ -130,6 +138,8 @@ Patch `0008`: com ASR ~0% o fator **não** cai mais para 1:1; usa arranque / for
 6. Certificado TLS do ECCP (RSA no PHP < 5.6)
 7. Correção do destino de congestionamento em Rotas de Saída
 8. Desativação do `trunkbalance` vazio (ele dispara um PHP em toda chamada)
+9. Coluna `audit.login_extension` e log `full` sem verbose/debug
+10. Relatório de CPU/tetos; `--limpar-logs` se pedido
 
 ## Softphone (WebRTC)
 

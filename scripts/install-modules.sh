@@ -110,7 +110,7 @@ ensure_column() {
 install_schema() {
     [ "$WITH_SCHEMA" = 1 ] || { log "Schema pulado (--skip-schema)"; return; }
     if [ "$MODE" = "check" ]; then
-        log "[check] aplicaria schema call_center (idempotente)"
+        log "[check] aplicaria schema call_center (idempotente, inclui audit.login_extension)"
         return
     fi
     local sqlf="$PKG_DIR/modules/campaign_out/setup/sql/01_call_center_schema.sql"
@@ -154,6 +154,8 @@ install_schema() {
         "ALTER TABLE \`calls\` ADD COLUMN \`disposition_at\` DATETIME NULL DEFAULT NULL"
     ensure_column calls disposition_agent \
         "ALTER TABLE \`calls\` ADD COLUMN \`disposition_agent\` VARCHAR(64) NULL DEFAULT NULL"
+    ensure_column audit login_extension \
+        "ALTER TABLE \`audit\` ADD COLUMN \`login_extension\` VARCHAR(80) NULL DEFAULT NULL"
 
     local has_entry
     has_entry="$(cc_mysql -N -e "SHOW TABLES LIKE 'call_entry';" 2>/dev/null | wc -l || true)"

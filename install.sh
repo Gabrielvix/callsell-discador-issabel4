@@ -14,10 +14,11 @@
 #   --with-amd            Com --com-modulos/--all: dialplan [campaign-amd]
 #   --so-modulos          Só módulos (não aplica patches do discador)
 #   --rollback DIR        Restaura o backup DIR (/var/backups/callsell-discador/<data>)
+#   --limpar-logs         Limpa logs operacionais (não apaga gravações nem bancos CDR)
 #   -h, --help            Ajuda
 set -euo pipefail
 
-CALLSELL_VERSION="1.5.0"
+CALLSELL_VERSION="1.5.1"
 CALLSELL_GITHUB="${CALLSELL_GITHUB:-Gabrielvix/callsell-discador-issabel4}"
 CALLSELL_REF="${CALLSELL_REF:-main}"
 UPSTREAM_URL="https://github.com/ISSABELPBX/callcenter-issabel5.git"
@@ -29,7 +30,7 @@ CNF_DEST="/etc/my.cnf.d/99-callsell.cnf"
 MODE="apply"; RESTART=false; WITH_CNF=true; ROLLBACK_DIR=""
 CNF_CHANGED=false
 WITH_MODULES=false; ONLY_MODULES=false
-MOD_CRON=false; MOD_AMD=false
+MOD_CRON=false; MOD_AMD=false; CLEAN_LOGS=false
 ISSABEL_MAJOR=0
 
 log()  { echo -e "\033[1;32m[callsell]\033[0m $*"; }
@@ -48,6 +49,7 @@ Uso: install.sh [opções]
   --so-modulos       só módulos WWW (sem patches do discador)
   --with-cron        + cron agent guard (com módulos)
   --with-amd         + dialplan [campaign-amd] (com módulos)
+  --limpar-logs      limpa logs (full, Master.csv, queue_log); preserva gravações
   --rollback DIR     restaura um backup de $BACKUP_ROOT
 EOF
 }
@@ -63,6 +65,7 @@ parse_args() {
             --so-modulos) ONLY_MODULES=true; WITH_MODULES=true ;;
             --with-cron) MOD_CRON=true ;;
             --with-amd) MOD_AMD=true ;;
+            --limpar-logs) CLEAN_LOGS=true ;;
             --rollback) MODE="rollback"; ROLLBACK_DIR="${2:-}"; shift ;;
             -h|--help) usage; exit 0 ;;
             *) die "opção desconhecida: $1" ;;
@@ -216,6 +219,37 @@ backup() {
     log "Backup em $BACKUP_DIR"
 }
 
+run_pkg_script() {
+    local script="$1"; shift
+    [ -f "$PKG_DIR/scripts/$script" ] || die "script ausente: $script"
+    [ -x "$PKG_DIR/scripts/$script" ] || chmod +x "$PKG_DIR/scripts/$script"
+    bash "$PKG_DIR/scripts/$script" "$@"
+}
+
+apply_login_extension() {
+    local args=()
+    [ "$MODE" = "check" ] && args+=(--check)
+    [ -n "${MYCNF:-}" ] && args+=(--defaults-extra-file "$MYCNF")
+    run_pkg_script ensure-login-extension.sh "${args[@]+"${args[@]}"}"
+}
+
+apply_logger_tuning() {
+    local args=()
+    [ "$MODE" = "check" ] && args+=(--check)
+    run_pkg_script tune-asterisk-logger.sh "${args[@]+"${args[@]}"}"
+}
+
+apply_log_cleanup() {
+    $CLEAN_LOGS || return 0
+    local args=()
+    [ "$MODE" = "check" ] && args+=(--check)
+    run_pkg_script limpar-logs.sh "${args[@]+"${args[@]}"}"
+}
+
+report_cpu_caps() {
+    run_pkg_script report-cpu-caps.sh
+}
+
 # Código já contém o patch (aplicado à mão antes do registro em .callsell-patches).
 patch_already_in_tree() {
     local name="$1"
@@ -278,6 +312,7 @@ apply_patches() {
 apply_sql() {
     if [ "$MODE" = "check" ]; then
         log "[check] aplicaria índices e defaults do discador"
+        apply_login_extension
         return
     fi
     log "SQL: índices"
@@ -288,6 +323,7 @@ apply_sql() {
         log "SQL: $(basename "$s")"
         sql < "$s" >/dev/null
     done
+    apply_login_extension
 }
 
 apply_mariadb_cnf() {
@@ -450,7 +486,11 @@ main() {
             install_eccp_cert
         fi
         install_modules
+        apply_login_extension
+        apply_logger_tuning
+        apply_log_cleanup
         apply_platform_fixes
+        report_cpu_caps
         if [ "$ISSABEL_MAJOR" = "4" ]; then
             restart_services
         fi
@@ -469,8 +509,12 @@ main() {
     apply_mariadb_cnf
     apply_cel_retencao
     install_modules
+    apply_login_extension
     install_eccp_cert
+    apply_logger_tuning
+    apply_log_cleanup
     apply_platform_fixes
+    report_cpu_caps
     restart_services
     log "concluído"
 }

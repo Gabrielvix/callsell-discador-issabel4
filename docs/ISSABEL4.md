@@ -8,8 +8,8 @@ Referência validada em CentOS 7 / PHP 5.4.16 / Asterisk 11 / MariaDB 5.5 / Issa
 cd /usr/src
 git clone https://github.com/Gabrielvix/callsell-discador-issabel4.git
 cd callsell-discador-issabel4
-./install.sh --check --all --with-cron
-./install.sh --all --with-cron --reiniciar
+./install.sh --check --all --with-cron --limpar-logs
+./install.sh --all --with-cron --limpar-logs --reiniciar
 ```
 
 `--reiniciar` desloga os agentes. O MariaDB não reinicia sozinho no Issabel 4:
@@ -27,6 +27,9 @@ service issabeldialer restart
 4. Gera certificado ECCP **RSA**. PHP 5.4 falha o TLS com ECDSA. Se já existir certificado ECDSA, ele é regenerado.
 5. Instala o cron do `campaign_agent_guard`.
 6. Corrige o destino de congestionamento em `page.routing.php`.
+7. Cria `audit.login_extension` se o schema antigo não tiver a coluna.
+8. Desliga verbose/debug do log Asterisk `full`.
+9. Relata CPU e tetos; com `--limpar-logs` limpa logs sem apagar gravações.
 
 ## Login do agente
 
@@ -56,6 +59,16 @@ openssl x509 -in /etc/issabel/dialer/eccp.pem -noout -text | grep 'Public Key Al
 ```
 
 O algoritmo esperado no Issabel 4 é `rsaEncryption`.
+
+## Schema do login
+
+O snapshot do discador grava `audit.login_extension`. No Issabel 4 antigo essa coluna não existe; o instalador executa:
+
+```sql
+ALTER TABLE audit ADD COLUMN login_extension VARCHAR(80) NULL DEFAULT NULL;
+```
+
+Sem ela o login do agente falha ao gravar a auditoria.
 
 ## Agressividade
 

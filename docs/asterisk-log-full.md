@@ -1,6 +1,7 @@
 # Log Asterisk `full` — redução de verbose/debug
 
-Aplicado em 26/11/2026 para cortar ~1 GB/dia de linhas `Executing` do dialplan.
+O `install.sh` 1.5.1 aplica isto automaticamente (`scripts/tune-asterisk-logger.sh`).
+Corta ~1 GB/dia de linhas `Executing` do dialplan.
 
 **Não afeta** CDR, CEL, `queue_log`, fail2ban (`messages`) nem relatórios do call center.
 
