@@ -72,7 +72,9 @@ Sem ela o login do agente falha ao gravar a auditoria.
 
 ## Agressividade
 
-`INSERT IGNORE` não sobrescreve `valor_config` já existente. Servidor novo recebe os padrões do pacote (fator 8, overcommit e preditivo ligados, teto global 100, 6 originates por ciclo, answering delay 18 s). Servidor que já tinha valores de operação mantém esses valores.
+`INSERT IGNORE` não sobrescreve `valor_config` já existente. Servidor novo recebe os padrões do pacote (fator 17, overcommit e preditivo ligados, teto global 100, teto padrão 80, 30 originates por ciclo, answering delay 18 s). O SQL `004` sobe para 17 e 30 somente quem ainda estiver no padrão antigo 8 e 6. Valor que o operador já mudou permanece.
+
+No Issabel 4 o logout automático ocorre só no desregistro do ramal. `Unreachable` de qualify não desloga o agente. Essa correção entra no restart do discador.
 
 ## Backup
 

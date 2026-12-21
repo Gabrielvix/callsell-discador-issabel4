@@ -24,7 +24,7 @@ Trocar de campanha é operação normal do cliente; o sistema precisa sobreviver
 |---|---|---|
 | `dialer.max_canales_default` | 80 | Substitui `max_canales=0/NULL` da campanha |
 | `dialer.max_canales_globales` | 100 | Teto absoluto somando todas as campanhas ativas |
-| `dialer.max_originate_ciclo` | 6 | Máx. originates novos por campanha por ciclo (~3s) |
+| `dialer.max_originate_ciclo` | 30 | Máx. originates novos por campanha por ciclo (~3s) |
 | `dialer.factor_arranque` | 5 | Fator máximo até haver ASR estável |
 | `dialer.min_muestras_asr` | 30 | Amostras (30 min) para liberar o fator completo |
 
@@ -49,7 +49,7 @@ Os tetos **não somam sem freio**. Com N campanhas ativas:
 | Camada | Escopo | Efeito |
 |---|---|---|
 | `max_canales` / `max_canales_default` | por campanha | cada uma ≤ seu teto (80 se estiver 0) |
-| `max_originate_ciclo` | por campanha / ciclo | até 20 originates novos cada |
+| `max_originate_ciclo` | por campanha / ciclo | até 30 originates novos cada |
 | `max_canales_globales` | **todas juntas** | ativas₁ + ativas₂ + … ≤ **100** (padrão) |
 
 No início de cada ciclo (~3s):
@@ -76,11 +76,11 @@ enquanto `channel_budget` ainda tem folga.
    real daquela lista/tronco (ex.: 40 + 40 + 40).
 2. **Global:** subir `dialer.max_canales_globales` para caber a soma
    esperada, sem passar da capacidade do tronco/servidor.
-3. **CPS:** se o `SAFETY-CAP` citar só `max_ciclo` e o global ainda tiver
-   folga, e o tronco estiver entregando, subir `dialer.max_originate_ciclo`
-   acima de 6 — afeta o *ritmo* de originates, não o teto em voo. Em tronco
-   com interworking ou congestionamento, ciclo acima de 6 aumentou tentativa
-   e derrubou atendimento.
+3. **CPS:** o padrão é `dialer.max_originate_ciclo` **30**. Isso afeta o
+   *ritmo* de originates, não o teto em voo. Se o steal da VM ou a perda de
+   RTP estiverem altos, baixar o ciclo preserva o áudio. Tronco com
+   interworking ou congestionamento pede ciclo menor, porque a tentativa
+   extra não vira atendimento.
 
 Regra prática de dimensionamento:
 
@@ -113,7 +113,7 @@ mysql call_center -e "SELECT config_key,config_value FROM valor_config WHERE con
 mysql call_center -e "UPDATE valor_config SET config_value='150' WHERE config_key='dialer.max_canales_globales'"
 
 # Ritmo de originates por ciclo (CPS)
-mysql call_center -e "UPDATE valor_config SET config_value='6' WHERE config_key='dialer.max_originate_ciclo'"
+mysql call_center -e "UPDATE valor_config SET config_value='30' WHERE config_key='dialer.max_originate_ciclo'"
 
 # Default quando a campanha tem max_canales=0
 mysql call_center -e "UPDATE valor_config SET config_value='60' WHERE config_key='dialer.max_canales_default'"

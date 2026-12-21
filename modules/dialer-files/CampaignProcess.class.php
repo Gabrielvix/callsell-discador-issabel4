@@ -2379,10 +2379,12 @@ PETICION_LLAMADAS_AGENTE;
             return $this->_cacheFactorSobrecolocacion[$campaignId][1];
 
         $iVentanaHistoria = 60 * 30;
+        // NoAnswer de tronco costuma ficar sem fecha_llamada. A janela usa
+        // datetime_originate para o ASR incluir essas falhas.
         $recordset = $this->_db->prepare(
             'SELECT COUNT(*) AS total, SUM(IF(status = "Failure" OR status = "NoAnswer", 0, 1)) AS exito '.
             'FROM calls '.
-            'WHERE id_campaign = ? AND fecha_llamada >= ? AND status IS NOT NULL AND status <> "Placing"');
+            'WHERE id_campaign = ? AND datetime_originate >= ? AND status IS NOT NULL AND status <> "Placing"');
         $recordset->execute(array($campaignId, date('Y-m-d H:i:s', $iAhora - $iVentanaHistoria)));
         $tupla = $recordset->fetch(PDO::FETCH_ASSOC);
         $recordset->closeCursor();

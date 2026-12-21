@@ -4095,29 +4095,28 @@ Uniqueid: 1429642067.241008
                 );
         }
 
-        /* Alguna extensión se ha desregistrado, o ha dejado de responder qualify
-         * (chan_sip y PJSIP publican Unreachable). Reachable, Lagged y Registered
-         * se ignoran deliberadamente: no hay re-ingreso automático. Verificar si
-         * es un agente logoneado.
-         * Some extension has unregistered, or has stopped answering qualify
-         * (both chan_sip and PJSIP publish Unreachable). Reachable, Lagged and
-         * Registered are deliberately ignored: there is no automatic re-login.
-         * Verify if it is a logged-in agent. */
-        if (in_array($params['PeerStatus'], array('Unregistered', 'Unreachable'), TRUE)) {
+        /* Issabel 4 / chan_sip: Unreachable es solo una falla de qualify y el
+         * ramal suele volver en segundos, todavía registrado. El discador
+         * original de este servidor deslogueaba únicamente en Unregistered.
+         * Desloguear en Unreachable, comportamiento del Issabel 5 para PJSIP,
+         * tira al agente y corta la llamada en curso. Reachable, Lagged,
+         * Registered y Unreachable se ignoran: no hay re-ingreso automático.
+         * EN: On Issabel 4 / chan_sip, Unreachable is only a qualify miss and
+         * the extension usually returns within seconds, still registered. The
+         * original dialer on this server logged off only on Unregistered.
+         * Logging off on Unreachable, the Issabel 5 PJSIP behavior, drops the
+         * agent and cuts a live call. Reachable, Lagged, Registered and
+         * Unreachable are ignored: there is no automatic re-login. */
+        if ($params['PeerStatus'] == 'Unregistered') {
+            // Alguna extensión se ha desregistrado. Verificar si es un agente logoneado
+            // Some extension has unregistered. Check whether it is a logged-in agent.
             $a = $this->_listaAgentes->buscar('extension', $params['Peer']);
             if (!is_null($a)) {
-                // La extensión usada para login ya no está disponible - deslogonear al agente
-                // The extension used for login is no longer available - log off the agent
-                if ($params['PeerStatus'] == 'Unregistered') {
-                    $this->_log->output('INFO: '.__METHOD__.' se detecta desregistro de '.
-                        $params['Peer'].' - deslogoneando '.$a->channel.'... | EN: unregistration detected for '.
-                        $params['Peer'].' - logging off '.$a->channel.'...');
-                } else {
-                    $this->_log->output('INFO: '.__METHOD__.' se detecta Unreachable de '.
-                        $params['Peer'].' (no responde a qualify) - deslogoneando '.$a->channel.
-                        '... | EN: Unreachable detected for '.$params['Peer'].
-                        ' (not answering qualify) - logging off '.$a->channel.'...');
-                }
+                // La extensión usada para login se ha desregistrado - deslogonear al agente
+                // The extension used for login has unregistered - log off the agent
+                $this->_log->output('INFO: '.__METHOD__.' se detecta desregistro de '.
+                    $params['Peer'].' - deslogoneando '.$a->channel.'... | EN: unregistration detected for '.
+                    $params['Peer'].' - logging off '.$a->channel.'...');
                 $a->forzarLogoffAgente($this->_ami, $this->_log);
             }
     	}

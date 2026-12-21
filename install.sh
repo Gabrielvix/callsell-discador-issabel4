@@ -18,7 +18,7 @@
 #   -h, --help            Ajuda
 set -euo pipefail
 
-CALLSELL_VERSION="1.5.2"
+CALLSELL_VERSION="1.5.3"
 CALLSELL_GITHUB="${CALLSELL_GITHUB:-Gabrielvix/callsell-discador-issabel4}"
 CALLSELL_REF="${CALLSELL_REF:-main}"
 UPSTREAM_URL="https://github.com/ISSABELPBX/callcenter-issabel5.git"
@@ -318,7 +318,7 @@ apply_sql() {
     log "SQL: índices"
     bash "$PKG_DIR/scripts/apply-indices.sh" "$MYCNF"
     local s
-    for s in "$PKG_DIR"/sql/002-config-discador.sql "$PKG_DIR"/sql/003-config-tetos-seguranca.sql; do
+    for s in "$PKG_DIR"/sql/002-config-discador.sql "$PKG_DIR"/sql/003-config-tetos-seguranca.sql "$PKG_DIR"/sql/004-atualiza-ritmo-padrao.sql; do
         [ -f "$s" ] || continue
         log "SQL: $(basename "$s")"
         sql < "$s" >/dev/null

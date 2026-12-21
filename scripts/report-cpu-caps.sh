@@ -31,7 +31,7 @@ if [ "$cpus" -le 4 ]; then
         echo "[callsell] AVISO: max_canales_globales=${global_cap} está alto para ${cpus} vCPU" >&2
     fi
 elif [ "$cpus" -ge 8 ]; then
-    echo "[callsell] ${cpus} vCPU: canais 80/100 e ciclo 6 são o piso seguro; subir só depois de medir pico de canais"
+    echo "[callsell] ${cpus} vCPU: canais 80/100 e ciclo 30 são o padrão; subir teto só depois de medir pico de canais"
 else
-    echo "[callsell] ${cpus} vCPU: manter canais 80/100 e ciclo 6 até medir carga real"
+    echo "[callsell] ${cpus} vCPU: manter canais 80/100 e ciclo 30 até medir carga real"
 fi
