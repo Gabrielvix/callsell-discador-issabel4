@@ -19,15 +19,15 @@ cfg() {
 default_cap="$(cfg dialer.max_canales_default)"
 global_cap="$(cfg dialer.max_canales_globales)"
 ciclo_cap="$(cfg dialer.max_originate_ciclo)"
-[ -n "$default_cap" ] || default_cap=80
-[ -n "$global_cap" ] || global_cap=100
+[ -n "$default_cap" ] || default_cap=70
+[ -n "$global_cap" ] || global_cap=70
 [ -n "$ciclo_cap" ] || ciclo_cap=6
 
 echo "[callsell] CPU=${cpus} load=${load} tetos default=${default_cap} global=${global_cap} ciclo=${ciclo_cap}"
 
 if [ "$cpus" -le 4 ]; then
-    echo "[callsell] 4 vCPU ou menos: manter teto global <= 100 e default <= 80"
-    if [ "$global_cap" -gt 100 ] 2>/dev/null; then
+    echo "[callsell] 4 vCPU ou menos: manter teto global e default <= 70"
+    if [ "$global_cap" -gt 70 ] 2>/dev/null; then
         echo "[callsell] AVISO: max_canales_globales=${global_cap} está alto para ${cpus} vCPU" >&2
     fi
 elif [ "$cpus" -ge 8 ]; then

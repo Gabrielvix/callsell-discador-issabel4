@@ -1534,7 +1534,13 @@ class Llamada
             }
             $this->_tuberia->msg_SQLWorkerProcess_notificarProgresoLlamada($paramProgreso);
         } else {
-            $this->agente->clearHold($ami);
+            /* O Park pode falhar depois que o agente já saiu da chamada.
+             * Sem esta guarda o processo AMI cai e a campanha para de discar. */
+            if (!is_null($this->agente)) {
+                $this->agente->clearHold($ami);
+            } else {
+                $this->_log->output('WARN: '.__METHOD__.' hold recusado e o agente já não está na chamada | EN: hold rejected and agent is no longer on the call');
+            }
         }
     }
 }

@@ -2439,7 +2439,7 @@ PETICION_LLAMADAS_AGENTE;
     {
         if (!is_null($maxCanales) && (int)$maxCanales > 0) return (int)$maxCanales;
         $iDefault = (int)$this->_configDB->dialer_max_canales_default;
-        return ($iDefault > 0) ? $iDefault : 80;
+        return ($iDefault > 0) ? $iDefault : 70;
     }
 
     /**
@@ -2448,7 +2448,7 @@ PETICION_LLAMADAS_AGENTE;
     private function _orcamentoCanaisGlobais($listaCampanias)
     {
         $iTeto = (int)$this->_configDB->dialer_max_canales_globales;
-        if ($iTeto <= 0) $iTeto = 100;
+        if ($iTeto <= 0) $iTeto = 70;
         $iAtivas = 0;
         foreach ($listaCampanias as $c) {
             $iAtivas += $this->_countActiveCalls($c['id']);

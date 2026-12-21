@@ -72,9 +72,13 @@ Sem ela o login do agente falha ao gravar a auditoria.
 
 ## Agressividade
 
-`INSERT IGNORE` não sobrescreve `valor_config` já existente. Servidor novo recebe os padrões do pacote (fator 17, overcommit e preditivo ligados, teto global 100, teto padrão 80, 30 originates por ciclo, answering delay 18 s). O SQL `004` sobe para 17 e 30 somente quem ainda estiver no padrão antigo 8 e 6. Valor que o operador já mudou permanece.
+`INSERT IGNORE` não sobrescreve `valor_config` já existente. Servidor novo recebe os padrões do pacote (fator 17, overcommit e preditivo ligados, teto global 70, teto padrão 70, 30 originates por ciclo, answering delay 18 s). O SQL `004` sobe para 17 e 30 somente quem ainda estiver no padrão antigo 8 e 6. O SQL `005` baixa para 70 somente quem ainda estiver no teto 80/100. Valor que o operador já mudou permanece.
 
 No Issabel 4 o logout automático ocorre só no desregistro do ramal. `Unreachable` de qualify não desloga o agente. Essa correção entra no restart do discador.
+
+Se o `Park` do hold falhar depois que o agente já saiu da chamada, o processo AMI não cai. O `Park` do Asterisk 11 ainda exige `Channel2`; essa correção de hold não entra neste pacote.
+
+O instalador grava `/etc/sysctl.d/99-callsell-voip.conf` e, se `sip_general_custom.conf` estiver livre, o jitter buffer adaptativo com `rtpkeepalive=5`. O `sip reload` não é feito durante a instalação. Codec do ramal e do tronco precisa ficar igual nos dois lados; neste servidor o alinhamento foi alaw porque a rota ativa negociava esse codec.
 
 ## Backup
 

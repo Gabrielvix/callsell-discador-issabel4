@@ -10,8 +10,8 @@
 USE call_center;
 
 INSERT IGNORE INTO valor_config (config_key, config_value) VALUES
-    ('dialer.max_canales_default', '80'),
-    ('dialer.max_canales_globales', '100'),
+    ('dialer.max_canales_default', '70'),
+    ('dialer.max_canales_globales', '70'),
     ('dialer.max_originate_ciclo', '30'),
     ('dialer.factor_arranque', '5'),
     ('dialer.min_muestras_asr', '30');

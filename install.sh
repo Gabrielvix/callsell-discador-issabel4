@@ -18,7 +18,7 @@
 #   -h, --help            Ajuda
 set -euo pipefail
 
-CALLSELL_VERSION="1.5.3"
+CALLSELL_VERSION="1.5.4"
 CALLSELL_GITHUB="${CALLSELL_GITHUB:-Gabrielvix/callsell-discador-issabel4}"
 CALLSELL_REF="${CALLSELL_REF:-main}"
 UPSTREAM_URL="https://github.com/ISSABELPBX/callcenter-issabel5.git"
@@ -239,6 +239,12 @@ apply_logger_tuning() {
     run_pkg_script tune-asterisk-logger.sh "${args[@]+"${args[@]}"}"
 }
 
+apply_voip_tuning() {
+    local args=()
+    [ "$MODE" = "check" ] && args+=(--check)
+    run_pkg_script tune-voip.sh "${args[@]+"${args[@]}"}"
+}
+
 apply_log_cleanup() {
     $CLEAN_LOGS || return 0
     local args=()
@@ -318,7 +324,7 @@ apply_sql() {
     log "SQL: índices"
     bash "$PKG_DIR/scripts/apply-indices.sh" "$MYCNF"
     local s
-    for s in "$PKG_DIR"/sql/002-config-discador.sql "$PKG_DIR"/sql/003-config-tetos-seguranca.sql "$PKG_DIR"/sql/004-atualiza-ritmo-padrao.sql; do
+    for s in "$PKG_DIR"/sql/002-config-discador.sql "$PKG_DIR"/sql/003-config-tetos-seguranca.sql "$PKG_DIR"/sql/004-atualiza-ritmo-padrao.sql "$PKG_DIR"/sql/005-teto-70-asterisk11.sql; do
         [ -f "$s" ] || continue
         log "SQL: $(basename "$s")"
         sql < "$s" >/dev/null
@@ -488,6 +494,7 @@ main() {
         install_modules
         apply_login_extension
         apply_logger_tuning
+        apply_voip_tuning
         apply_log_cleanup
         apply_platform_fixes
         report_cpu_caps
@@ -512,6 +519,7 @@ main() {
     apply_login_extension
     install_eccp_cert
     apply_logger_tuning
+    apply_voip_tuning
     apply_log_cleanup
     apply_platform_fixes
     report_cpu_caps

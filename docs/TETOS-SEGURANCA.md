@@ -22,8 +22,8 @@ Trocar de campanha é operação normal do cliente; o sistema precisa sobreviver
 
 | Chave | Padrão | Função |
 |---|---|---|
-| `dialer.max_canales_default` | 80 | Substitui `max_canales=0/NULL` da campanha |
-| `dialer.max_canales_globales` | 100 | Teto absoluto somando todas as campanhas ativas |
+| `dialer.max_canales_default` | 70 | Substitui `max_canales=0/NULL` da campanha |
+| `dialer.max_canales_globales` | 70 | Teto absoluto somando todas as campanhas ativas |
 | `dialer.max_originate_ciclo` | 30 | Máx. originates novos por campanha por ciclo (~3s) |
 | `dialer.factor_arranque` | 5 | Fator máximo até haver ASR estável |
 | `dialer.min_muestras_asr` | 30 | Amostras (30 min) para liberar o fator completo |
@@ -48,9 +48,9 @@ Os tetos **não somam sem freio**. Com N campanhas ativas:
 
 | Camada | Escopo | Efeito |
 |---|---|---|
-| `max_canales` / `max_canales_default` | por campanha | cada uma ≤ seu teto (80 se estiver 0) |
+| `max_canales` / `max_canales_default` | por campanha | cada uma ≤ seu teto (70 se estiver 0) |
 | `max_originate_ciclo` | por campanha / ciclo | até 30 originates novos cada |
-| `max_canales_globales` | **todas juntas** | ativas₁ + ativas₂ + … ≤ **100** (padrão) |
+| `max_canales_globales` | **todas juntas** | ativas₁ + ativas₂ + … ≤ **70** (padrão) |
 
 No início de cada ciclo (~3s):
 

@@ -7,7 +7,7 @@ Pacote único para replicar no Issabel 5 (Rocky 8 / Asterisk 16) e no Issabel 4 
 - **agent_console** — console do agente **sem popup de classificação** e sem webphone embutido
 - **reciclar** — app `/reciclar` por status/tabulação
 
-Versão do pacote: **1.5.3**. Upstream do discador no Issabel 5: `callcenter-issabel5` commit `7b1b772` (v5.5.40). No Issabel 4 o instalador copia o snapshot em `modules/dialer-files/`.
+Versão do pacote: **1.5.4**. Upstream do discador no Issabel 5: `callcenter-issabel5` commit `7b1b772` (v5.5.40). No Issabel 4 o instalador copia o snapshot em `modules/dialer-files/`.
 
 ## Instalação recomendada (servidor novo / espelho)
 
@@ -102,12 +102,12 @@ Em **Call Center > Configuração**:
 
 Tetos (`valor_config`):
 
-- `dialer.max_canales_globales` (padrão: **100** — subir depois de upgrade de CPU)
-- `dialer.max_canales_default` (padrão: **80** quando a campanha tem `max_canales=0`)
+- `dialer.max_canales_globales` (padrão: **70** — subir só depois de medir áudio e CPU)
+- `dialer.max_canales_default` (padrão: **70** quando a campanha tem `max_canales=0`)
 - `dialer.max_originate_ciclo` (padrão: **30** originates por ciclo de ~3s)
 - `dialer.factor_arranque` **5** / `dialer.min_muestras_asr` **30** (arranque frio)
 
-O teto de 80/100 canais e o ciclo 30 seguram a rajada. Com steal alto ou perda de RTP, baixar o ciclo preserva o áudio. O `SAFETY-CAP` corta o que passar do orçamento mesmo com fator 17.
+O teto de 70 canais e o ciclo 30 seguram a rajada. No Asterisk 11 com 4 vCPU, 80 a 100 chamadas coincidiram com áudio mudo. O `SAFETY-CAP` corta o que passar do orçamento mesmo com fator 17. O instalador também grava buffers UDP e o jitter buffer do `chan_sip`; o `sip reload` fica para fora do pico.
 
 `INSERT IGNORE`: se a chave já existir no servidor, o valor local permanece.
 

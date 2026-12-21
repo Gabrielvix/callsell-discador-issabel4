@@ -220,7 +220,7 @@ class ConfigDB
                 'descripcion'   =>  'teto de canais se max_canales da campanha for 0',
                                 // channel ceiling if campaign max_canales is 0
                 'regex'         =>  '^\d+$',
-                'valor_omision' =>  80,
+                'valor_omision' =>  70,
                 'valor_viejo'   =>  NULL,
                 'valor_actual'  =>  NULL,
                 'mostrar_valor' =>  TRUE,
@@ -232,7 +232,7 @@ class ConfigDB
                 'descripcion'   =>  'teto absoluto de canais em voo (todas as campanhas)',
                                 // absolute in-flight channel ceiling (all campaigns)
                 'regex'         =>  '^\d+$',
-                'valor_omision' =>  100,
+                'valor_omision' =>  70,
                 'valor_viejo'   =>  NULL,
                 'valor_actual'  =>  NULL,
                 'mostrar_valor' =>  TRUE,
